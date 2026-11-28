@@ -26,18 +26,30 @@ the native or CLI role path from the DevKit. [Configuration](CONFIGURATION.md)
 ## Pinned runtime and prerequisites
 
 [`.agents/runtime-lock.json`](../.agents/runtime-lock.json) pins Linux amd64 Gas City 1.5.1, Beads 1.3.4,
-Dolt 2.4.2 and the complete Codex rust-v0.166.0 package by URL and SHA256.
+Dolt 2.7.7 and the complete Codex rust-v0.172.0 package by URL and SHA256.
 The roles import in [`.agents/orchestration/city.toml`](../.agents/orchestration/city.toml) is also commit-pinned.
 Do not use an unpinned curl-to-shell installer or replace an existing runtime.
 
-The selected GC 1.5.1 / Beads 1.3.4 / Dolt 2.4.2 combination passed disposable
-direct/proxied store operations, retained results and foreground supervisor
-termination checks. This is scoped host-tool evidence; it is not an upstream
-compatibility guarantee, authenticated-role qualification or acceptance of an
-existing queue migration. Preserve queues/results and qualify the actual selected
-installation before switching it. Upstream GC declares older Beads/Dolt pins;
-this toolkit deliberately retains Dolt 2.4.2 for the separately tested pairing.
-Changing this distribution never upgrades an existing installed runtime.
+The fresh Linux amd64 installation was exercised in a disposable prefix.
+Beads 1.3.4 created, read and closed an issue through a new loopback Dolt 2.7.7
+store. Codex 0.172.0 opened an isolated worker thread and returned the selected
+Go workspace through the worker's gopls MCP adapter. The installed executables
+reported every version in the lock. This test used a local worker checkout and
+an empty Codex profile. Existing sessions, authenticated model turns and live
+queue migration have separate rollout checks.
+
+The launcher defaults to the current lock. For an existing worker environment
+with Gas City 1.5.1, Beads 1.3.4, Dolt 2.4.2 and Codex 0.166.0, put
+`--runtime-set previous` before the operation. The launcher checks all four
+previous versions together. Any mixed installation stops before dispatch.
+
+```powershell
+python -B .agents/scripts/orchestration.py --runtime-set previous batch $packet --source $target
+```
+
+Existing saved launches keep their original inputs. Install the refreshed set
+in a fresh distribution or deliberately plan the existing environment's cutover.
+The installer refuses existing command links and prefixes. [Previous DevKit](https://github.com/svlavr/xray-core-devkit/tree/d09a75eb459448ad8e1e3e3d3250180c2a4a61b5)
 
 The user must explicitly prepare a dedicated WSL2 Linux amd64 distribution,
 unprivileged Linux user with its home at `/home/<user>`, outbound network access,
@@ -433,7 +445,7 @@ invocation-only. Changed or extra hooks fail qualification; the bootstrap never
 replaces hooks or installs a blanket trust bypass. New launch manifests bind the explicit
 validated city; bootstrap rejects a different native `GC_CITY`. GC 1.5.1's city
 is rendered with literal single quotes and SessionStart's matcher is `startup`.
-Expected Codex 0.166 fingerprints come from that reviewed document, never from
+Expected Codex hook fingerprints come from that reviewed document, never from
 untrusted native `currentHash` values. Source bytes are checked around native
 inventory/trust operations; duplicate JSON keys, aliases and unknown/mixed groups
 fail closed. New roots are prepared without replacing old immutable bundles.

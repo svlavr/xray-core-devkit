@@ -12,8 +12,9 @@ from role_profiles import ROOT, load_profile, override_root, preset_policy
 
 
 class SessionTests(unittest.TestCase):
-    def test_direct_author_roles_receive_only_the_selected_canonical_skill_body(self):
+    def test_direct_roles_receive_only_the_selected_canonical_skill_body(self):
         names = {
+            'mu_design_critic': 'xray-upstream-direction',
             'mu_rprx_reviewer': 'xray-rprx-review',
             'mu_fangliding_reviewer': 'xray-fangliding-review',
         }
@@ -30,6 +31,10 @@ class SessionTests(unittest.TestCase):
                     assignment = next(arg for arg in reversed(command) if arg.startswith('developer_instructions='))
                     prompt = json.loads(assignment.split('=', 1)[1])
                     self.assertEqual(prompt.count(bodies[role]), 1)
+                    self.assertEqual(prompt.count('Already supplied local skill:'), 1)
+                    self.assertEqual(prompt.count('End supplied skill.'), 1)
+                    history = ROOT / '.agents/skills/xray-upstream-direction/references/evolution.md'
+                    self.assertNotIn(history.read_text(encoding='utf-8').splitlines()[0], prompt)
                     self.assertIn('Already supplied local skill: .agents/skills/' + selected + '/SKILL.md', prompt)
                     self.assertIn(hashlib.sha256(payloads[role]).hexdigest(), prompt)
                     self.assertIn(scope['source'], prompt)
@@ -38,17 +43,17 @@ class SessionTests(unittest.TestCase):
                         self.assertNotIn(bodies[unselected], prompt)
                     self.assertTrue(prompt.endswith(session.DIRECT_WORKER_REPLY))
 
-    def test_direct_author_skill_refuses_missing_or_malformed_entrypoint(self):
+    def test_direct_role_skill_refuses_missing_or_malformed_entrypoint(self):
         with tempfile.TemporaryDirectory() as directory:
             core = Path(directory)
             with self.assertRaisesRegex(ValueError, 'direct canonical role skill'):
-                session.author_review_instructions(core, 'mu_rprx_reviewer')
+                session.direct_role_skill_instructions(core, 'mu_rprx_reviewer')
             skill = core / '.agents/skills/xray-rprx-review/SKILL.md'
             skill.parent.mkdir(parents=True)
             skill.write_text('---\nname: a-different-skill\n---\nInstructions\n', encoding='utf-8')
             with self.assertRaisesRegex(ValueError, 'Invalid role skill entrypoint'):
-                session.author_review_instructions(core, 'mu_rprx_reviewer')
-            self.assertEqual(session.author_review_instructions(core, 'mu_reviewer'), '')
+                session.direct_role_skill_instructions(core, 'mu_rprx_reviewer')
+            self.assertEqual(session.direct_role_skill_instructions(core, 'mu_reviewer'), '')
 
     def test_direct_worker_reports_in_english_without_reinterpreting_native_cli_syntax(self):
         original = 'Review this literal text: "code", followed by\na second line.'

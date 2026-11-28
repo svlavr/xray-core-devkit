@@ -5,6 +5,8 @@ description: Implement and verify an authorized Xray capability through its real
 
 # Deliver the consumer outcome
 
+Carry the scoped Xray design decision from intake to the first real consumer and the integrated review. If the chosen owner or retained compatibility changes, revisit the direction with the coordinator.
+
 Identify the authorized target, real entry point, consumer-visible outcome,
 retained guarantees, and a check that would reject an incomplete change. Keep
 evidence and scope decisions in the existing task record. An accepted direct

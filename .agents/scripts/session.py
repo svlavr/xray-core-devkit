@@ -8,15 +8,16 @@ from role_profiles import (configuration_args as profile_args, list_profiles, ov
                            checked_model_overrides, role_tier)
 from source_checkout import checkout_git, validate_source_checkout
 
-AUTHOR_REVIEW_SKILLS = {
+DIRECT_ROLE_SKILLS = {
+    'mu_design_critic': 'xray-upstream-direction',
     'mu_rprx_reviewer': 'xray-rprx-review',
     'mu_fangliding_reviewer': 'xray-fangliding-review',
 }
 
 
-def author_review_instructions(core, role):
+def direct_role_skill_instructions(core, role):
     """Supply the selected local entrypoint even when the child cannot read files."""
-    skill = AUTHOR_REVIEW_SKILLS.get(role)
+    skill = DIRECT_ROLE_SKILLS.get(role)
     if skill is None:
         return ''
     relative = Path('.agents/skills') / skill / 'SKILL.md'
@@ -325,7 +326,7 @@ def build_command(cli, core, tail, role=None, task=None, execute=False, scope=No
             assignment['developer_instructions'] += source_instructions(scope) + source_task_instructions(scope, task)
         assignment = {**assignment, 'developer_instructions':
                       assignment['developer_instructions'] +
-                      author_review_instructions(core, role) + DIRECT_WORKER_REPLY}
+                      direct_role_skill_instructions(core, role) + DIRECT_WORKER_REPLY}
         command.extend(profile_args(assignment, model_override=models.get(role_tier(role))))
         if prompt:
             prompt[-1] = direct_worker_prompt(prompt[-1])

@@ -60,6 +60,41 @@ CONTEXT = ROOT / '.local/workspace/orchestration.json'
 FLAGS = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 KEEPALIVE = ROOT / '.local/workspace/orchestration-keepalive.json'
 
+PREVIOUS_RUNTIME = {
+    'gascity': '1.5.1',
+    'beads': '1.3.4',
+    'dolt': '2.4.2',
+    'codex': '0.166.0',
+}
+
+
+def verify_runtime_versions(data, runtime_set):
+    """Require the selected complete worker version set before dispatch."""
+    if runtime_set == 'previous':
+        versions = PREVIOUS_RUNTIME
+    elif runtime_set == 'current':
+        assets = json.loads((ROOT / '.agents/runtime-lock.json').read_text(encoding='utf-8'))['assets']
+        versions = {a['name']: a['version'].removeprefix('rust-').removeprefix('v') for a in assets}
+    else:
+        raise ValueError('Unknown worker runtime set: ' + str(runtime_set))
+
+    wsl = ['wsl.exe', '-d', data['distribution'], '-u', data['user'], '--exec']
+    checks = (
+        ('gascity', command(data, ['version']), '', ''),
+        ('beads', [*wsl, '/usr/local/bin/bd', 'version'], 'bd version ', r'(?: \([^)]+\))?'),
+        ('dolt', [*wsl, '/usr/local/bin/dolt', 'version'], 'dolt version ', ''),
+        ('codex', [*wsl, '/usr/local/bin/codex', '--version'], 'codex-cli ', ''),
+    )
+    for name, argv, prefix, suffix in checks:
+        output = subprocess.check_output(argv, text=True, encoding='utf-8', creationflags=FLAGS, timeout=15)
+        header = output.strip().partition('\n')[0].strip()
+        expected = versions[name]
+        if not re.fullmatch(re.escape(prefix + expected) + suffix, header):
+            raise RuntimeError(
+                f'{name} version differs from the {runtime_set} runtime set. '
+                f'Expected {expected} and got {header!r}'
+            )
+
 
 def owned_keepalive():
     if not KEEPALIVE.exists():
@@ -573,6 +608,8 @@ def main():
     import workspace
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--runtime-set', choices=('current', 'previous'), default='current',
+                        help='Select the current lock or the previous qualified complete version set')
     parser.add_argument('action', choices=['init-context', 'configure', 'prepare', 'dispatch', 'batch', 'batch-status', 'status', 'start', 'stop', 'gc'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -610,24 +647,9 @@ def main():
         print(json.dumps(result, ensure_ascii=False))
         return 0
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-    version = subprocess.check_output(command(data, ['version']),
-        text=True, encoding='utf-8', creationflags=flags, timeout=15).strip()
-    pinned = next(a['version'].removeprefix('v') for a in
-        json.loads((ROOT / '.agents/runtime-lock.json').read_text())['assets']
-        if a['name'] == 'gascity')
-    if version != pinned and args.action not in ('status', 'batch-status', 'stop'):
-        raise RuntimeError('Installed Gas City version differs from runtime-lock')
     if args.action in ('configure', 'prepare', 'dispatch', 'batch', 'start', 'gc'):
         verify_boundary(data)
-        lock=json.loads((ROOT/'.agents/runtime-lock.json').read_text())
-        for name,argv in [('beads',['bd','version']),('dolt',['dolt','version']),('codex',['codex','--version'])]:
-            expected=next(a['version'] for a in lock['assets'] if a['name']==name)
-            expected=expected.removeprefix('rust-').removeprefix('v')
-            checked=subprocess.check_output(['wsl.exe','-d',data['distribution'],'-u',data['user'],
-                '--exec','/usr/local/bin/'+argv[0],*argv[1:]],text=True, encoding='utf-8',
-                creationflags=flags,timeout=15).strip()
-            if not re.search(r'(?<![0-9.])'+re.escape(expected)+r'(?![0-9.\w-])',checked):
-                raise RuntimeError(name+' version differs from runtime-lock: '+checked)
+        verify_runtime_versions(data, args.runtime_set)
     if args.action == 'configure':
         deploy_tools(data)
         configure(data)

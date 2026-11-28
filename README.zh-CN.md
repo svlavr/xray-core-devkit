@@ -4,6 +4,8 @@
 
 Xray Core DevKit 是一套面向 Xray-core 的 Codex 开发工具。它提供 **23 项技能和 21 种代理角色**，用于理解 Go 代码、设计和验证改动，以及准备和审查 PR。安装一次后，可用同一套配置在上游源码、指定 PR 和你自己的 Xray fork 之间切换。
 
+协调者在设计阶段和最终审查时使用 [Xray Core 架构方向指引](.agents/skills/xray-upstream-direction/SKILL.md)。[决策记录](.agents/skills/xray-upstream-direction/references/evolution.md) 说明了何时移除旧机制，以及哪些兼容性要求仍然有效。
+
 ## 快速开始
 
 准备 Windows、Python 3.11 或更高版本、Git、Go 和已登录的 Codex CLI。当前锁定的 gopls 需要 Go 1.27 或更高版本。构建 Xray-core 时也需满足目标源码的 `go.mod` 要求。按 PR 编号操作的示例还用到 GitHub CLI（`gh`）。

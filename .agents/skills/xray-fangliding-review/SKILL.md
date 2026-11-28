@@ -25,6 +25,8 @@ Here `pending` is the `buf.MultiBuffer` extracted from precisely the unread pars
 
 For an ownership variant, a late cleanup for an old UDP entry must leave a replacement using the same key alive. Compare entry identity at removal and run the install-new / retire-old order deterministically. A close test with one entry misses the case. [Fangliding's UDP cleanup fix](https://github.com/XTLS/Xray-core/pull/4899)
 
+For configuration or DNS, trace a non-default input to the actual resolver, route and dial destination as applicable. For a control API, exercise the operation from an external caller and check who owns the affected state. For example, removing one inbound's user should leave a counter still owned by a second inbound usable. [Shared counter review](https://github.com/XTLS/Xray-core/issues/3390#issuecomment-2474613114)
+
 ## Evidence on demand
 
 A current caller and matched checks are sufficient for ordinary findings. Read the matching paragraph of [review evidence](references/evidence.md) for a behavior precedent or of [code practice](references/code-practice.md) for a mechanism. Search the [authored PR index](references/authored-prs.md) by symbol or PR number when the example is absent. Verify the one public source needed when a claim depends on contested wording, attribution or a later change. A detached reviewer uses assigned evidence and asks the coordinator for the one missing excerpt. Report scope, assumptions and observation in your own voice.

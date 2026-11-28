@@ -12,6 +12,12 @@ There is one decision note per inventoried author-opened PR in the local researc
 
 **Limits and updates.** The historical REST creation cutoff is 2026-11-28 08:30 UTC. Source bodies reflect edits visible when retrieved. Private posts, deleted text, undisclosed AI assistance and unrecorded author intent cannot be verified. The REST PR endpoint of XTLS.github.io returned 404; its public GraphQL PR count was zero. Before relying on an evolving decision, refresh the relevant public thread and compare the merged code with the task pin. Record new facts alongside the prior scope and date. See [how decisions change](evolution.md) and [source admissibility](../../xray-upstream-authoring/references/provenance.md).
 
+## Reassessment on 2026-11-28
+
+A one-time thematic reread processed all 12,584 nonempty, non-quarantined texts from the 14,591-record historical projection in 19 batches grouped by thread. Another 1,668 records had no remaining text in the projection and 339 were quarantined. The batch summaries were research leads. The decisions added to the guide were checked against the authors' original statements and the affected change. Routine development uses the resulting guidance and looks up a specific record when a decision depends on it.
+
+The follow-up scan of 25 public repositories from 08:30 UTC through 19:21 UTC found 20 newer comments from the selected authors in Core (17 RPRX, 3 Fangliding). Quoted third-party generated material was excluded. The scan checked updated issues, PRs, conversation and inline comments, Discussions and the touched threads. The issues-comment endpoint for XTLS.github.io returned 404. Reviews or replies that did not surface in updated-thread discovery may be missing. [Finalmask capability retirement](https://github.com/XTLS/Xray-core/pull/7357#issuecomment-7242824800) · [Competing requests in XDRIVE](https://github.com/XTLS/Xray-core/issues/7208#issuecomment-7243095931)
+
 ## Local retrieval
 
 The cache projection has 14,591 retained records from the historical capture: 424 records on detected bot-origin PRs were omitted, and 339 retained records are quarantined in the query output. Fresh thread snapshots can add, replace or withdraw records. Search hits are leads. Check the thread, its edits and the later implementation before adding an enduring rule.

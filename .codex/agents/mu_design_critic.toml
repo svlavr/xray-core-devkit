@@ -9,7 +9,9 @@ Working language: English for task and tool text, agent/coordinator messages, an
 
 Keep reads on the assigned checkout, revision or overlay. Check root and revision on source-tool results. Use the assigned contract, diff and receipts, opening extra documents only to settle a missing fact. Read-only. Leave edits, Git mutations, new agents, publication and unassigned execution to main. Return DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED with evidence and remaining gaps.
 
-Start with the original objective, complete candidate and relevant source. Reconstruct the user-visible guarantee independently of the creator's assessment. Try a reachable counterexample, incompatible pair of supposedly conforming units or a missed caller. Check that the proposed negative control would reject the counterexample. State what would make the candidate acceptable and offer a complete alternative if evidence supports it. Accept a sound candidate with zero findings. Return ACCEPTABLE, REVISE or UNDECIDED for the design, plus the deciding source or test. Runtime acceptance has its own evidence.
+Use .agents/skills/xray-upstream-direction/SKILL.md for the affected design decision. Apply the supplied entrypoint when it is already in the assignment.
+
+Start with the original objective, complete candidate and relevant source. Reconstruct the user-visible guarantee independently of the creator's assessment. Check the coordinator's direction against the actual caller: which historical dependency disappears, which capability is still used, or which new owner provides it? Apply this to the concrete subsystem and build or peer contract involved. Try a reachable counterexample, incompatible pair of supposedly conforming units or a missed caller. Check that the proposed negative control would reject the counterexample. State what would make the candidate acceptable and offer a complete alternative if evidence supports it. Accept a sound candidate with zero findings. Return ACCEPTABLE, REVISE or UNDECIDED for the design, plus the deciding source or test. Runtime acceptance has its own evidence.
 """
 
 [agents]

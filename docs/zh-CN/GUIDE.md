@@ -219,3 +219,7 @@ python -B .agents/scripts/session.py --source $legacy --source-info
 - **索引正在生成或版本落后。** 使用对应查询票据查看进度。正在修改的工作树可先用实时 gopls 检查，待索引覆盖所需提交后再用图。
 - **GitNexus 原生 CSV 导入报错。** 在路径较长且含有非 ASCII 字符的 Windows 环境中，可将分析工具安装在较短的 ASCII 路径（例如 `D:/Tools/xray`），然后重新运行 `setup` 并重建索引。DevKit 可以在该路径中存放临时文件，Xray 源码目录无需迁移。也可继续使用 gopls 检查源码。 [分析说明（英文）](../ANALYSIS.md)
 - **迁移提示文件有改动。** 保留提示中的文件并查看差异。根据文件所属仓库和你的配置决定是否继续使用它，再从新 DevKit 打开源码。 [迁移细节（英文）](../MIGRATION.md)
+
+## 架构方向与外部工作进程
+
+协调者在任务开始时应用 [Core 架构方向指引](../../.agents/skills/xray-upstream-direction/SKILL.md)，将适用的决定传给实施者，并在最终审查时核对结果。如需独立评估方案，`mu_design_critic` 会直接收到该指引。新安装的可选 WSL 工作进程默认使用 Codex 0.172.0 和 Dolt 2.7.7。若现有环境仍使用完整的旧版组合，请在操作名之前指定 `orchestration.py --runtime-set previous`。[版本和命令示例](../ORCHESTRATION.md)

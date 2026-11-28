@@ -22,11 +22,11 @@ redistributing their code or binaries.
   [Exact release license](https://github.com/gastownhall/gascity/blob/v1.5.1/LICENSE).
 - **Beads v1.3.4:** MIT.
   [Exact release license](https://github.com/gastownhall/beads/blob/v1.3.4/LICENSE).
-- **Dolt v2.4.2:** Apache-2.0.
-  [Exact release license](https://github.com/dolthub/dolt/blob/v2.4.2/LICENSE).
-- **Codex rust-v0.166.0:** Apache-2.0, with upstream NOTICE.
-  [License](https://github.com/openai/codex/blob/rust-v0.166.0/LICENSE),
-  [NOTICE](https://github.com/openai/codex/blob/rust-v0.166.0/NOTICE).
+- **Dolt v2.7.7:** Apache-2.0.
+  [Exact release license](https://github.com/dolthub/dolt/blob/v2.7.7/LICENSE).
+- **Codex rust-v0.172.0:** Apache-2.0, with upstream NOTICE.
+  [License](https://github.com/openai/codex/blob/rust-v0.172.0/LICENSE),
+  [NOTICE](https://github.com/openai/codex/blob/rust-v0.172.0/NOTICE).
 - **Gas City roles pack:** imported by its public repository and exact recorded
   ref, not vendored here. This is a separate repository; verify its applicable
   terms before use or redistribution rather than applying the runtime's MIT

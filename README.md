@@ -4,6 +4,8 @@
 
 Develop and review Xray Core with Codex. Set up the DevKit once and point each session at an explicit Xray Git checkout. Use the same 23 skills, 21 specialist roles and source-scoped analysis tools for upstream changes, pull requests and your own Xray fork.
 
+The coordinator uses the [Xray Core design direction](.agents/skills/xray-upstream-direction/SKILL.md) from the first design choice through review. Its [decision history](.agents/skills/xray-upstream-direction/references/evolution.md) explains where compatibility, ownership and retirement decisions have changed.
+
 ## Start here
 
 1. Download the [DevKit ZIP](https://github.com/svlavr/xray-core-devkit/archive/refs/heads/main.zip) or clone this repository.

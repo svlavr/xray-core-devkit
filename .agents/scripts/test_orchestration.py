@@ -15,6 +15,7 @@ import io
 import hashlib
 import os
 import subprocess
+import sys
 import workspace
 from orchestration import set_field, set_agent_field, reusable_wave, boundary_report
 
@@ -23,6 +24,41 @@ class RuntimeConfigurationTests(unittest.TestCase):
     def host_context(self):
         return {**json.loads((orchestration.ROOT/'examples/orchestration.json').read_text()),
                 'integration_root':str(orchestration.ROOT)}
+
+    def test_worker_runtime_accepts_the_selected_complete_versions(self):
+        data = self.host_context()
+        old = ['1.5.1\n', 'bd version 1.3.4 (7ef2fd05e)\n',
+               'dolt version 2.4.2\nWarning: newest version is 2.7.7\n', 'codex-cli 0.166.0\n']
+        current = old[:2] + ['dolt version 2.7.7\n', 'codex-cli 0.172.0\n']
+        for name, replies in [('previous', old), ('current', current)]:
+            with self.subTest(name=name), patch.object(subprocess, 'check_output', side_effect=replies) as probe:
+                orchestration.verify_runtime_versions(data, name)
+                self.assertEqual(
+                    [call.args[0][-2:] for call in probe.call_args_list[1:]],
+                    [['/usr/local/bin/bd', 'version'], ['/usr/local/bin/dolt', 'version'],
+                     ['/usr/local/bin/codex', '--version']],
+                )
+        for name, replies, failure in [
+            ('current', old, 'dolt'),
+            ('previous', old[:3] + current[3:], 'codex'),
+            ('current', current[:3] + ['wrong-helper 0.172.0\n'], 'codex'),
+        ]:
+            with self.subTest(name=name, failure=failure), \
+                    patch.object(subprocess, 'check_output', side_effect=replies), \
+                    self.assertRaisesRegex(RuntimeError, failure + ' version differs'):
+                orchestration.verify_runtime_versions(data, name)
+
+    def test_worker_cli_selects_current_by_default_and_previous_explicitly(self):
+        for option, expected in [([], 'current'), (['--runtime-set', 'previous'], 'previous')]:
+            data = self.host_context()
+            with self.subTest(expected=expected), patch.object(sys, 'argv', ['orchestration.py', *option, 'configure']), \
+                    patch.object(orchestration, 'context', return_value=data), \
+                    patch.object(orchestration, 'verify_boundary'), \
+                    patch.object(orchestration, 'verify_runtime_versions') as verify, \
+                    patch.object(orchestration, 'deploy_tools'), patch.object(orchestration, 'configure'), \
+                    patch.object(orchestration, 'configure_advisers'), patch.object(orchestration, 'check_models'):
+                self.assertEqual(orchestration.main(), 0)
+                verify.assert_called_once_with(data, expected)
 
     def test_dedicated_codex_config_can_be_absent_and_preserves_other_settings(self):
         with tempfile.TemporaryDirectory() as directory:

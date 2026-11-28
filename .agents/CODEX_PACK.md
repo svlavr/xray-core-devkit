@@ -60,14 +60,9 @@ Use `xray-orchestration` for dispatch, custody, resume or model-routing details.
 
 ### Upstream design, authorship and review
 
-For a public PR, start with `xray-upstream-pr` on the assigned public source.
-For substantive Xray runtime, architecture or API choices, use
-`xray-upstream-direction` and refresh a public claim when it could change the
-decision. Before editing shared native behavior, use `xray-upstream-authoring`
-to record the actual caller, compatibility boundary and distinguishing check.
-Select `mu_rprx_reviewer` for a distinct necessity, ownership or scope question
-and `mu_fangliding_reviewer` for a distinct packet, stream or peer question.
-Their advice informs the decision. An independent functional reviewer checks
+Main owns Xray's overall design direction for every Core development or review task, including fork-only work. At intake apply `xray-upstream-direction` to the affected behavior. For a mechanical change with no architectural consequence, the existing task scope is sufficient. For substantive work, carry the relevant direction, the owner or legacy mechanism affected, and a deciding check into the writer's assignment. At integration the independent reviewer checks the actual resulting path. Revisit the decision when the mechanism, supported consumers or upstream premise changes.
+
+For public PRs, `xray-upstream-pr` establishes the actual base, head and review request. Use `xray-upstream-authoring` when implementing a changed native contract. Select `mu_design_critic` when architecture or removal has competing viable outcomes; select `mu_rprx_reviewer` for ownership, defaults, API migration or scope, and `mu_fangliding_reviewer` for reachable behavior, configuration, error handling, platform or peer compatibility. Choose build, performance or protocol expertise from the affected consumer. Their advice informs the decision. An independent functional reviewer checks
 the affected consumer when runtime impact is material. Reuse an applicable
 already-assigned reviewer. Reserve critical review for interacting material risks
 or an explicit request. Keep design research advisory until edits are authorized.
