@@ -150,7 +150,7 @@ python -B .agents/scripts/session.py --source $forkTarget --
 
 ## 选择技能、代理和工具
 
-DevKit 提供 23 项技能和 21 种代理角色。让主协调代理按任务选择所需能力。例如，请它先定位协议相关调用方，再实现有明确写入范围的改动，最后请独立代理审查行为和测试证据。RPRX 与 Fangliding 专项角色依据可追溯的公开讨论和改动记录审查兼容性、实现边界与迁移方案。 [角色与技能目录（英文）](../README.md)
+DevKit 提供 24 项技能和 21 种代理角色。让主协调代理按任务选择所需能力。例如，请它先定位协议相关调用方，再实现有明确写入范围的改动，最后请独立代理审查行为和测试证据。RPRX 与 Fangliding 专项角色依据可追溯的公开讨论和改动记录审查兼容性、实现边界与迁移方案。 [角色与技能目录（英文）](../README.md)
 
 ```powershell
 python -B .agents/scripts/session.py --list-roles
@@ -188,6 +188,8 @@ python -B .agents/scripts/workspace.py verify
 更多工具安装与使用范围见依赖及许可说明。 [依赖（英文）](../DEPENDENCIES.md) · [第三方许可（英文）](../../THIRD_PARTY_NOTICES.md)
 
 ### 审查示例
+
+如果 DNS 服务器选择、缓存策略或 Lua 脚本会改变路由或出站行为，协调者可在设计阶段使用 [Meow 技能](../../.agents/skills/xray-meow-review/SKILL.md)。需要独立审查时，在现有 `mu_protocol_reviewer` 的任务中指定 `"skills": ["xray-meow-review"]`。只涉及报文格式的审查仍使用常规的协议兼容性指导。
 
 - **RPRX。** 将已有的读写端交给 `DispatchLink` 时，检查两端分别由谁管理，并检查带超时的读取是否引入延迟。后续提交修正了读取延迟。 [技能](../../.agents/skills/xray-rprx-review/SKILL.md) · [原始讨论](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144) · [Go 改动](https://github.com/XTLS/Xray-core/commit/56a45ad57893919bd43d7e764ab32bc5b1fb0c1e) · [延迟修复](https://github.com/XTLS/Xray-core/commit/fd54b10d976dffa184d978d37989eb5120b473f2)
 - **Fangliding。** 在 Loopback 中追踪已有的 `Link`，并检查新路由的入口标签是否影响其他并行的数据流。 [技能](../../.agents/skills/xray-fangliding-review/SKILL.md) · [Go 改动](https://github.com/XTLS/Xray-core/commit/d57adc6d6ad8634ccd3d99549aba29d83e7fa3e1)

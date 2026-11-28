@@ -43,6 +43,32 @@ class SessionTests(unittest.TestCase):
                         self.assertNotIn(bodies[unselected], prompt)
                     self.assertTrue(prompt.endswith(session.DIRECT_WORKER_REPLY))
 
+    def test_direct_meow_skill_requires_explicit_protocol_assignment(self):
+        relative = '.agents/skills/xray-meow-review/SKILL.md'
+        raw = (ROOT / relative).read_bytes()
+        body = raw.decode('utf-8').split('---', 2)[2]
+        scope = {'source': 'separate-source', 'head': 'a' * 40, 'branch': None,
+                 'tooling_root': str(ROOT), 'tooling_head': 'b' * 40}
+        with patch.object(session, 'configuration_args', return_value=[]):
+            for role, task, expected in (
+                ('mu_protocol_reviewer', {'body': 'Review DNS and xray-meow-review'}, False),
+                ('mu_protocol_reviewer', {'skills': ['xray-protocol-compatibility']}, False),
+                ('mu_protocol_reviewer', {'skills': 'xray-meow-review'}, False),
+                ('mu_protocol_reviewer', {'skills': ['xray-meow-review']}, True),
+                ('mu_reviewer', {'skills': ['xray-meow-review']}, False),
+            ):
+                with self.subTest(role=role, task=task):
+                    command = session.build_command('codex', ROOT, ['--sandbox', 'read-only', 'Review'],
+                                                    role, task, execute=True, scope=scope)
+                    assignment = next(arg for arg in reversed(command) if arg.startswith('developer_instructions='))
+                    prompt = json.loads(assignment.split('=', 1)[1])
+                    self.assertEqual(prompt.count('Already supplied local skill:'), int(expected))
+                    self.assertEqual(prompt.count(body), int(expected))
+                    self.assertEqual(hashlib.sha256(raw).hexdigest() in prompt, expected)
+                    self.assertIn(scope['source'], prompt)
+                    self.assertEqual(command[-4:-2], ['--sandbox', 'read-only'])
+                    self.assertTrue(prompt.endswith(session.DIRECT_WORKER_REPLY))
+
     def test_direct_role_skill_refuses_missing_or_malformed_entrypoint(self):
         with tempfile.TemporaryDirectory() as directory:
             core = Path(directory)
@@ -92,7 +118,7 @@ class SessionTests(unittest.TestCase):
             def source_scope(_toolkit, source):
                 return {'source': str(source), 'head': 'a' * 40, 'branch': source.name,
                         'tooling_root': str(root), 'tooling_head': None, 'status': []}
-            verified = {'skills': 23, 'roles': 21, 'chat_language': 'zh-CN'}
+            verified = {'skills': 24, 'roles': 21, 'chat_language': 'zh-CN'}
             with patch.object(session, 'ROOT', root), patch.object(workspace, 'ROOT', root), \
                  patch.object(session, 'verify', return_value=verified), \
                  patch.object(session, 'source_scope', side_effect=source_scope), \

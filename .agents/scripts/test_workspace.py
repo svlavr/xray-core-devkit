@@ -45,7 +45,7 @@ class WorkspaceTests(unittest.TestCase):
         return value
 
     def setup(self, **kwargs):
-        with patch.object(workspace, 'validate', return_value={'roles': 21, 'skills': 23}), \
+        with patch.object(workspace, 'validate', return_value={'roles': 21, 'skills': len(workspace.MANAGED_SKILLS)}), \
              patch.object(workspace.sys.stdin, 'isatty', return_value=False):
             return workspace.setup(self.root, catalog=self.root / 'absent-catalog.json', **kwargs)
 
@@ -334,7 +334,7 @@ class ConfigurationTests(unittest.TestCase):
             role.write_text('name="source_helper"\ndescription="Source helper"\ndeveloper_instructions="Read source"\n')
             with patch.object(workspace, 'ROOT', root):
                 result = workspace.validate()
-                self.assertEqual((result['skills'], result['roles']), (23, 21))
+                self.assertEqual((result['skills'], result['roles']), (24, 21))
                 self.assertEqual(result['additional_skills'], ['source-local-helper'])
                 self.assertEqual(result['additional_roles'], ['source_helper'])
                 self.assertNotIn('[agents.source_helper]', workspace.configuration('python'))

@@ -405,7 +405,7 @@ Codex 0.166 linked-worktree hook redirection to a mutable common rig. Their
 separately validated `source_root`, Go MCP, launch receipts and scratch remain
 in the prepared worker. Every source command must specify that exact source
 workdir and use absolute source paths; read its AGENTS instructions first.
-Implementation bundles retain all 23 maintained skills; advisory bundles
+Implementation bundles retain all 24 maintained skills; advisory bundles
 retain selected packages. The role, source MCP and four trusted hook identities
 reach the invocation as TOML-safe overrides. Parent permission modes, approvals
 and explicit selectors stay inherited. Native-normalized legacy workspace-write

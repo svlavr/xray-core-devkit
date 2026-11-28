@@ -67,6 +67,8 @@ the affected consumer when runtime impact is material. Reuse an applicable
 already-assigned reviewer. Reserve critical review for interacting material risks
 or an explicit request. Keep design research advisory until edits are authorized.
 
+When a resolver, cache or Lua decision changes routing or outbound behavior, use `xray-meow-review` during design and use the existing protocol reviewer when independent review is useful. Name the skill and deciding case in a native assignment; set `"skills": ["xray-meow-review"]` in a direct CLI or frozen batch task. The coordinator keeps the overall design decision. Use the same caller trace and controls for compatibility and DNS policy; ordinary framing, build or isolated DNS changes use their usual route.
+
 ## Verify and complete
 
 Run host tests/builds through `resource_guard.py` with bounded scratch and time.

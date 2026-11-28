@@ -2,7 +2,7 @@
 
 [English](README.md) · [Русский](README.ru.md) · [简体中文](README.zh-CN.md)
 
-Develop and review Xray Core with Codex. Set up the DevKit once and point each session at an explicit Xray Git checkout. Use the same 23 skills, 21 specialist roles and source-scoped analysis tools for upstream changes, pull requests and your own Xray fork.
+Develop and review Xray Core with Codex. Set up the DevKit once and point each session at an explicit Xray Git checkout. Use the same 24 skills, 21 specialist roles and source-scoped analysis tools for upstream changes, pull requests and your own Xray fork.
 
 ## Start here
 
@@ -25,7 +25,7 @@ If Desktop cannot start its shell, the coordinator can still inspect the selecte
 ## What changed
 
 - **One toolkit for multiple branches.** DevKit setup writes its generated settings in the DevKit directory. Worktrees stay in the selected Xray repository. Use `session.py --source` to bind the current worktree and `source_worktree.py --repo` to prepare another one.
-- **Upstream development and review.** Identify the actual Xray source and normal call path, test behavior at its consumer, and use project precedents with links to public decisions. The RPRX and Fangliding perspectives are separate review roles. [Skills and roles](docs/README.md#skills-and-roles) · [Reviewer examples and original sources](docs/FILES.md#upstream-reviewer-examples)
+- **Upstream development and review.** Identify the actual Xray source and normal call path, test behavior at its consumer, and use project precedents with links to public decisions. RPRX and Fangliding have dedicated review roles. When DNS policy, caching or Lua affects the selected route or outbound, the existing protocol reviewer can use the [Meow skill](.agents/skills/xray-meow-review/SKILL.md). [Skills and roles](docs/README.md#skills-and-roles) · [Reviewer examples and original sources](docs/FILES.md#upstream-reviewer-examples)
 - **Task-based orchestration.** The coordinator selects independent jobs for the current work. The configured ceiling is 23 native children, subject to the host's available slots. The included ordinary profiles use Sol 6.2 High. Astra 6.2 High covers a specifically unresolved technical question. [Model routing](docs/MODEL_ROUTING.md)
 - **Existing installations.** Follow the transition guide to preview the retirement of old DevKit-managed files and preserve local changes. The previous distribution remains available by commit. [Migration](docs/MIGRATION.md) · [Previous version](https://github.com/svlavr/xray-core-devkit/tree/62b0f676a565210999b8ecfc2de39aef3dacc71f)
 

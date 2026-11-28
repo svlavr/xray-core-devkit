@@ -3,7 +3,7 @@
 This reference retains the detailed operating policy. Read only the sections
 selected by the current task and `.agents/CODEX_PACK.md`; the compact entrypoint
 and human-approved scope remain mandatory. It grants no task or publication
-authority. All 21 roles and 23 skills remain available.
+authority. All 21 roles and 24 skills remain available.
 
 ## Working language
 
@@ -75,6 +75,8 @@ Roles: `mu_explorer` (Luna high); `mu_investigator`,
 `mu_build_qualifier` also use Sol 6.2 high;
 `mu_rprx_reviewer` and `mu_fangliding_reviewer` apply distinct upstream perspectives;
 `mu_deep_reviewer` (Astra 6.2 high, one named unresolved discriminator after Sol).
+When resolver policy crosses into routing or an outbound, assign the [Meow skill](../.agents/skills/xray-meow-review/SKILL.md) to `mu_protocol_reviewer` for a single integrated finding.
+
 The distributed model policy is: `gpt-6-luna` high for narrow
 exploration, qualified `gpt-6.1-terra` high task presets, `gpt-6.2-sol` high for
 broader ordinary roles and external worker defaults,

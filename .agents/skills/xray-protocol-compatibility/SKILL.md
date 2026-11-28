@@ -19,6 +19,8 @@ appears to work only because both answers are usable, add a control with
 only the family the changed path should reject or omit. Assert the caller's
 observed result and, where routing is affected, the selected path.
 
+For cross-component resolver policy or scripting, apply the assigned [Meow review criteria](../xray-meow-review/SKILL.md) at the same consumer. A family-only parser check or an unrelated wire change can use this guide alone.
+
 Use the scenarios implicated by the change. Handshake acceptance, peer
 identity, connected transport, framing and delivered payload need observations
 at their own boundaries. For frame/packet changes check boundary lengths,

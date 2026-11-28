@@ -60,7 +60,7 @@ python -B .agents/scripts/session.py --source $target --role mu_investigator --e
 ```
 
 The first command exposes the registered 21 roles. Each role has a description,
-model and effort selection in its TOML. The catalog contains 23 skills.
+model and effort selection in its TOML. The catalog contains 24 skills.
 A parent session keeps its own model. Ordinary roles use Sol 6.2 High, small
 source lookups may use Luna High, and a named discriminator can go to Astra
 6.2 High after collecting the relevant Sol evidence. Bounded Terra 6.1 High

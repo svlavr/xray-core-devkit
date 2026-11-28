@@ -19,6 +19,8 @@ To retire an old source-side installation, use the [migration guide](MIGRATION.m
 
 ## Upstream reviewer examples
 
+The [Meow skill](../.agents/skills/xray-meow-review/SKILL.md) is selected by task on the existing `mu_protocol_reviewer`. For an independent review, set `"skills": ["xray-meow-review"]` in the protocol reviewer’s task JSON. The coordinator or writer can also use its examples before implementation. [Source decisions](../.agents/skills/xray-meow-review/references/decisions.md)
+
 - **RPRX** reviews resource ownership, dispatch boundaries and migration scope. Compare the timed-read follow-up with the original migration when reviewing endpoint handoffs. [Skill](../.agents/skills/xray-rprx-review/SKILL.md) · [Role](../.codex/agents/mu_rprx_reviewer.toml) · [Decision evidence](../.agents/skills/xray-rprx-review/references/decisions.md) · [DispatchLink discussion](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144) · [Migration in Go](https://github.com/XTLS/Xray-core/commit/56a45ad57893919bd43d7e764ab32bc5b1fb0c1e) · [Timed-read follow-up](https://github.com/XTLS/Xray-core/commit/fd54b10d976dffa184d978d37989eb5120b473f2)
 - **Fangliding** reviews the caller-visible failure and preserved behavior. The Loopback migration supplies the existing Link to the dispatcher and retains a distinct inbound tag for the new route. [Skill](../.agents/skills/xray-fangliding-review/SKILL.md) · [Role](../.codex/agents/mu_fangliding_reviewer.toml) · [Decision evidence](../.agents/skills/xray-fangliding-review/references/evidence.md) · [Loopback change in Go](https://github.com/XTLS/Xray-core/commit/d57adc6d6ad8634ccd3d99549aba29d83e7fa3e1)
 

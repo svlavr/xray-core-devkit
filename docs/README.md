@@ -43,6 +43,7 @@ scripts. Those linked files are part of the distribution.
 - [xray-upstream-authoring](../.agents/skills/xray-upstream-authoring/SKILL.md): turn upstream constraints and caller evidence into a reviewable change.
 - [xray-rprx-review](../.agents/skills/xray-rprx-review/SKILL.md): review ownership and configuration against attributed public RPRX decisions.
 - [xray-fangliding-review](../.agents/skills/xray-fangliding-review/SKILL.md): examine the reachable user failure and the smallest complete change.
+- [xray-meow-review](../.agents/skills/xray-meow-review/SKILL.md): use Meo597’s public DNS, routing and Lua decisions to check a cross-component change with the existing protocol reviewer.
 - [xray-core-start](../.agents/skills/xray-core-start/SKILL.md): report selected
   root, branch/HEAD, baseline, remotes, policy and dirty paths without starting
   implementation, indexing or publication.

@@ -32,7 +32,7 @@ MANAGED_SKILLS = {'adversarial-reviewer', 'handoff', 'security-threat-model', 'x
                   'xray-decision-experiment', 'xray-agent-evaluation',
                   'xray-protocol-compatibility', 'xray-runtime-qualification', 'xray-upstream-direction',
                   'xray-upstream-authoring', 'xray-upstream-pr', 'xray-rprx-review',
-                  'xray-fangliding-review'}
+                  'xray-fangliding-review', 'xray-meow-review'}
 
 
 def standalone(root=None):

@@ -15,9 +15,13 @@ DIRECT_ROLE_SKILLS = {
 }
 
 
-def direct_role_skill_instructions(core, role):
+def direct_role_skill_instructions(core, role, task=None):
     """Supply the selected local entrypoint even when the child cannot read files."""
     skill = DIRECT_ROLE_SKILLS.get(role)
+    if role == 'mu_protocol_reviewer' and task is not None:
+        assigned_skills = task.get('skills')
+        if isinstance(assigned_skills, list) and 'xray-meow-review' in assigned_skills:
+            skill = 'xray-meow-review'
     if skill is None:
         return ''
     relative = Path('.agents/skills') / skill / 'SKILL.md'
@@ -326,7 +330,7 @@ def build_command(cli, core, tail, role=None, task=None, execute=False, scope=No
             assignment['developer_instructions'] += source_instructions(scope) + source_task_instructions(scope, task)
         assignment = {**assignment, 'developer_instructions':
                       assignment['developer_instructions'] +
-                      direct_role_skill_instructions(core, role) + DIRECT_WORKER_REPLY}
+                      direct_role_skill_instructions(core, role, task) + DIRECT_WORKER_REPLY}
         command.extend(profile_args(assignment, model_override=models.get(role_tier(role))))
         if prompt:
             prompt[-1] = direct_worker_prompt(prompt[-1])

@@ -14,7 +14,7 @@ python -B .agents/scripts/resource_guard.py --timeout 180 -- python -B -m unitte
 python -B .agents/scripts/workspace.py validate
 ```
 
-The catalog validation covers 23 maintained skills and 21 roles. Run focused
+The catalog validation covers 24 maintained skills and 21 roles. Run focused
 script tests for the changed behavior with one bounded executor. These examples
 cover the source boundary, session construction and current workspace setup.
 

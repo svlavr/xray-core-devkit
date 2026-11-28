@@ -242,7 +242,7 @@ class BatchTests(unittest.TestCase):
         _,files=batch.tooling_inputs(task)
         skills={Path(name).parent.name for name in files if name.endswith('/SKILL.md')}
         self.assertEqual(skills,batch.workspace.MANAGED_SKILLS)
-        self.assertEqual(len(skills),23)
+        self.assertIn('xray-meow-review', skills)
         self.assertLess(len(files),512)
         self.assertLess(sum(map(len,files.values())),64*1024*1024)
         _,selected=batch.tooling_inputs({**task,'kind':'review','skills':['xray-code-analysis']})

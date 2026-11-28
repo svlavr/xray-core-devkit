@@ -7,7 +7,7 @@ or a sequence of retries through different models.
 
 ## Defaults and bounded alternatives
 
-The maintained catalog stays at 21 roles and 23 skills. Default
+The maintained catalog stays at 21 roles and 24 skills. Default
 roles use High: nineteen Sol 6.2 roles, one Luna explorer and one Astra adviser.
 The parent model remains the user's choice. Native and directly executed roles
 read the saved model selections. The three tiers can use model IDs available

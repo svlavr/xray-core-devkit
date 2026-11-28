@@ -32,7 +32,7 @@ class AgentWorkflowTests(unittest.TestCase):
         self.assertTrue(NEW_ROLES <= workspace.MANAGED_ROLES)
         self.assertTrue(NEW_SKILLS <= workspace.MANAGED_SKILLS)
         result = workspace.validate()
-        self.assertEqual((result['roles'], result['skills']), (21, 23))
+        self.assertEqual((result['roles'], result['skills']), (21, 24))
         config = tomllib.loads(workspace.configuration('python'))
         self.assertNotIn('model', config)
         self.assertNotIn('model_reasoning_effort', config)

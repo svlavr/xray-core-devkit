@@ -3,7 +3,7 @@
 This is an independent public Xray-oriented Codex toolkit. Work only within the
 human-approved task. Read `.agents/CODEX_PACK.md` for mandatory authority/access
 and select its additional references by task. The distribution preserves all
-21 maintained roles and 23 skills; a task need not load them all.
+21 maintained roles and 24 skills; a task need not load them all.
 
 The human selects the task root, behavior contract, exact write set, upstream
 baseline and Git/publication policy. This repository does not select, connect,
