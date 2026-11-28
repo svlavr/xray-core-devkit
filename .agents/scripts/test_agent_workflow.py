@@ -11,6 +11,7 @@ from language_policy import WORKER_INSTRUCTIONS
 from model_router import select_route
 import session
 import workspace
+from role_profiles import configuration_args as role_args, load_profile
 
 
 NEW_ROLES = {'mu_innovator', 'mu_design_critic', 'mu_test_architect', 'mu_agent_evaluator',
@@ -47,7 +48,9 @@ class AgentWorkflowTests(unittest.TestCase):
                              ('gpt-6.2-sol', 'high', 'read-only'))
             self.assertFalse(role['agents']['enabled'])
             self.assertTrue(role['developer_instructions'].lstrip().startswith(WORKER_INSTRUCTIONS))
-            self.assertIn('parent session sandbox and approvals determine actual access', role['developer_instructions'])
+            settings = dict(value.split('=', 1) for value in role_args(load_profile(name))[1::2])
+            self.assertNotIn('sandbox_mode', settings)
+            self.assertNotIn('approval_policy', settings)
 
     def test_missing_new_component_is_rejected(self):
         for relative in ('.codex/agents/mu_innovator.toml', '.codex/agents/mu_protocol_reviewer.toml',

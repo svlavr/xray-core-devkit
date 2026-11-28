@@ -1,76 +1,45 @@
 ---
 name: xray-feature-delivery
-description: Deliver a new or changed Core capability through its real consumer, from solution research to integrated verification. Use when the mechanism or behavior must be developed, not just inspected.
+description: Implement and verify an authorized Xray capability through its real consumer. Use for new or changed behavior from selected mechanism to stable integrated review.
 ---
 
-# Deliver the requested behavior
+# Deliver the consumer outcome
 
-Use `xray-upstream-pr` for public contributions and `xray-fork-implement` for
-authorized changes in a selected fork. Establish the requested outcome,
-actual consumer and accepted scope before selecting machinery. Use
-`xray-upstream-direction` and `xray-upstream-authoring` when the changed
-ownership, runtime, config or peer behavior makes that evidence relevant. Keep a concise account
-of what is delivered, revised with reasons, or blocked; use the existing task
-record rather than inventing a ledger for every edit. Requirements are testable
-assumptions and can be revised on evidence. Explain material changes, obtain a
-human decision where product/authority choices remain unresolved, and preserve
-the requested goal. Never turn unfinished agreed work into optional future work
-to declare completion.
+Identify the authorized target, real entry point, consumer-visible outcome,
+retained guarantees, and a check that would reject an incomplete change. Keep
+evidence and scope decisions in the existing task record. An accepted direct
+fix can move into implementation. If viable mechanisms differ in responsibility
+or behavior, use practical solution research or design exploration to settle the
+actual difference. Main selects ready independent lanes by concrete outputs
+and assigns disjoint paths or isolated worktrees to writers.
 
-Use xray-solution-research when the approach, integration or proposed abstraction
-is uncertain. For a clear direct change, proceed without a mandatory design
-document. Choose the least machinery that implements the whole justified scope.
-A small implementation is useful only if it serves the actual required behavior.
+Work in executable slices from input through production wiring to output.
+Choose any wrapper, fallback, retry or abstraction for a demonstrable consumer
+requirement or failure. Follow the bounds the change affects through errors,
+cancellation, ownership, buffering and cleanup. Reuse a working native
+mechanism where its contract meets the need.
 
-When the goal, premise or mechanism is uncertain, use `xray-design-exploration`
-for complete alternatives, independent design criticism and factual research.
-`mu_test_architect` designs actual consumer acceptance; `xray-decision-experiment`
-assigns a worker to run a deciding experiment. Main returns results to creators
-and critics before selecting implementation. Use `xray-agent-evaluation` for
-workflow comparisons or disputed completion evidence. Clear direct changes
-need no fixed team or extra ceremony. See
-`docs/WORKFLOW.md#invention-criticism-and-experiments`.
+Example: if a SOCKS change adds an outbound option, drive `Server.Process`
+from the configured inbound and check the chosen outbound receives the
+expected destination and payload. Include an omitted-option control. A patch
+can build and pass decoder tests while the process still sends the old
+destination. Inspect the return and cleanup when that outbound fails.
 
-Select `xray-protocol-compatibility` for changed config-to-wire/peer semantics,
-and the implicated `xray-runtime-qualification` mode for concurrency, security,
-target/ABI or measured performance. Specialist outputs inform actual consumer
-acceptance and cross-boundary critical review; no automatic full roster or
-build/device matrix follows.
+Select protocol qualification for config-to-wire, routing, framing or peer
+changes, and the one relevant runtime qualification method for concurrency,
+trust, target/ABI or measured cost. For a material unresolved behavior use
+a bounded deciding experiment. Main sends stable nontrivial changes to an
+independent reviewer. For substantive shared Xray changes, use an
+author-derived reviewer when the upstream question adds a distinct finding.
+Use simplicity review when a plausible layer removal preserves the complete
+outcome. A narrow change need not load unrelated review methods.
 
-Main computes the ready frontier under xray-orchestration. Independent native and
-external research, consumer/test design, disjoint owners and applicable reviews
-run in parallel within observed capacity and leases. Profiles are competencies,
-not a fixed team size. Implementations that share state or files have one owner
-or isolated worker branches; dependent work starts when its input is ready.
+Repair confirmed findings and recheck affected integrated bytes. Verify the
+behavior the caller receives and the relevant failure case. Report required
+outcomes that remain blocked, source and artifact identities, scope decisions,
+actual checks and their limits. Apply the project's publication route for the
+selected target only within its explicit authority.
 
-Implement complete paths from a real input to the result consumed by callers.
-Order work as executable behavior; scaffolding belongs inside such a task.
-Intermediate slices and spikes help execution but do not reduce the agreed final
-scope or end this task early. Resolve missing tools/integration as part of the
-authorized task when possible. Keep actual external blockers explicit and
-continue independent work; never label blocked behavior successful.
-
-Use direct native behavior before adding wrappers. Add validation, fallback,
-retry, abstraction or extensibility for a concrete requirement or reachable
-failure, not hypothetical future consumers. Preserve real errors, cancellation,
-resource ownership and ordinary native behavior. A missing implementation returns
-an honest failure; it must not become a placeholder success or a fake fallback.
-
-Before closing, main assigns independent consumer-behavior and simplicity review
-where each adds material value. Behavior review traces input through selected
-runtime wiring to the consumer and checks expected results and relevant failures.
-Tests must detect a meaningful broken behavior; mocks, build success, coverage
-and file presence alone cannot prove integration. Simplicity review challenges
-redundant layers and speculative defenses while preserving required behavior;
-it does not optimize LOC or invent new requirements. Existing correctness,
-performance and critical reviewers remain applicable to their actual risks.
-
-Repair findings, finish all still-required outcomes, validate integrated bytes,
-then apply `xray-fork-checkpoint` only within the human's explicit task or saved
-policy for the exact repository/ref. This distribution grants no default commit
-or push authorization. Report what was executed, what changed
-on evidence and any real limitation. Source/host, artifact, device, network and
-release results retain their actual boundaries.
-
-The public workflow and adaptation boundary are in
-`docs/WORKFLOW.md#practical-solution-research-and-complete-delivery`.
+Use the upstream PR route for public contributions and the owner-selected
+implementation/checkpoint route for a fork. Follow the supplied repository
+and ref authority when publishing.

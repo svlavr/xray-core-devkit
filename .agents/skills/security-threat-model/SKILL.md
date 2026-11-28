@@ -1,33 +1,33 @@
 ---
 name: security-threat-model
-description: Build a repository-grounded threat model for Xray Core. Use only when the user explicitly asks to threat model the repository or a path, enumerate threats or abuse paths, or perform AppSec modeling. Do not use for general architecture summaries, ordinary code review, or non-security design work.
+description: Model the trust boundaries and defensive controls of an explicitly requested Xray Core path. Use for scoped threat modeling with repository evidence and deployment assumptions.
 ---
 
-# Xray fork threat model
+# Model the selected trust boundary
 
-Create a concise AppSec threat model grounded in exact repository paths. Do not
-trigger for ordinary architecture explanation or code review.
+Pin the checkout/ref and define the deployment, reachable inputs, assets and
+root-to-sink path under the assigned scope. Distinguish upstream behavior, fork
+changes, platform/binding behavior, CI/artifact provenance and downstream
+consumers where they actually cross the trust boundary.
 
-1. Define in-scope paths, deployment assumptions, entrypoints, and exclusions.
-   Separate upstream code, fork changes, build/CI, tests, core bindings, core
-   artifacts, and downstream consumers.
-2. Map trust boundaries for network inputs, configurations, control/API clients,
-   DNS/routing, outbound transports, local files, secrets, native/platform
-   integration, build provenance, and update/publication channels when present.
-3. List assets and realistic attacker capabilities/non-capabilities. Never expose
-   discovered secrets; only describe and redact their location.
-4. Write a small set of concrete multi-step abuse paths tied to evidence. Rate
-   likelihood and impact with explicit assumptions and existing controls.
-5. Before finalizing, ask the user 1вЂ“3 questions only when deployment, exposure,
-   privilege, multi-user use, or sensitive data would materially change rank.
-6. Tie mitigations to exact components and distinguish existing controls from
-   recommendations. Include detection and residual risk for high items.
-7. Produce one compact Mermaid data-flow diagram. A write-authorized main task
-   saves the report only at an explicitly scoped work-document path. A read-only
-   child returns the report to main and creates or edits no file; a child may
-   write a report only when its dispatch names that exact path in its write set.
+For each material risk describe the entry point, actor privilege, intended
+restriction, reachable sink and consequence under stated deployment assumptions.
+Record the existing guard and evidence, defensive change if needed, a safe
+negative control and residual risk. Rank likelihood and impact only with a
+stated exposure assumption. Prefer a few source-backed risks over category
+coverage. Redact secret values and leave concrete exploit development outside
+the report.
 
-Use `references/output-contract.md` for the final structure. Prioritize remote
-code execution, config/parser abuse, routing or DNS integrity compromise, secret
-exposure, control-API authorization, resource exhaustion, unsafe native/binding
-boundaries, and supply-chain/release compromise only where evidence supports it.
+Example: if the deployment restricts handler management to operators, follow
+the configured API ingress to `handlerServer.RemoveOutbound` in
+`app/proxyman/command/command.go`. Use a disposable test config to verify an
+unauthorized management request is rejected with the handler registry intact.
+Verify the intended operator path with `ListOutbounds`.
+A successful local request alone establishes request handling on that path,
+while deployment exposure and isolation need separate evidence.
+
+Ask about deployment, privileges or data only when the answer can change the
+ranking or a material conclusion. Draw a small data-flow diagram if it makes
+an interaction clearer. Deliver the report in the requested format and save it
+only at an authorized location. Use [report sections](references/output-contract.md)
+when the task calls for a written deliverable.

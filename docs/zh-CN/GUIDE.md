@@ -187,6 +187,11 @@ python -B .agents/scripts/workspace.py verify
 
 更多工具安装与使用范围见依赖及许可说明。 [依赖（英文）](../DEPENDENCIES.md) · [第三方许可（英文）](../../THIRD_PARTY_NOTICES.md)
 
+### 审查示例
+
+- **RPRX。** 将已有的读写端交给 `DispatchLink` 时，检查两端分别由谁管理，并检查带超时的读取是否引入延迟。后续提交修正了读取延迟。 [技能](../../.agents/skills/xray-rprx-review/SKILL.md) · [原始讨论](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144) · [Go 改动](https://github.com/XTLS/Xray-core/commit/56a45ad57893919bd43d7e764ab32bc5b1fb0c1e) · [延迟修复](https://github.com/XTLS/Xray-core/commit/fd54b10d976dffa184d978d37989eb5120b473f2)
+- **Fangliding。** 在 Loopback 中追踪已有的 `Link`，并检查新路由的入口标签是否影响其他并行的数据流。 [技能](../../.agents/skills/xray-fangliding-review/SKILL.md) · [Go 改动](https://github.com/XTLS/Xray-core/commit/d57adc6d6ad8634ccd3d99549aba29d83e7fa3e1)
+
 ## 从 1.x 迁移
 
 先在独立目录安装并验证新版 DevKit，结束使用旧版配置的会话。然后以旧版安装时的 Xray 源码目录为目标，预览要清理的文件。

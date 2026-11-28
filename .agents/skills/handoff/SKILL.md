@@ -3,20 +3,24 @@ name: handoff
 description: Create a compact Xray Core continuation note from current files, diffs, exact baseline and validation evidence when asked to continue elsewhere or hand work over. Do not use instead of completing the current authorized slice.
 ---
 
-# Compact continuation
+# Hand off a bounded next action
 
-Record exact cwd/branch/HEAD/adopted official pin, toolkit revision, human-selected
-scope/contract, objective, read/write sets, dirty exclusions and actual remotes.
-Link the accepted task/plan and already verified source/build receipts rather
-than copying their history. List concrete blockers, dependencies, authority and
-the next bounded action. Keep source, toolkit, local checkpoint and filtered
-public export identities distinct; state the actual Git/publication policy.
-Carry remaining required outcomes and evidence-based scope revisions explicitly.
-An intermediate slice or checkpoint must not silently narrow the enclosing
-user request or turn unfinished behavior into optional future work.
+Write a continuation note only when requested. Record the objective, exact
+source cwd, branch/HEAD and adopted official pin, toolkit revision, authorized
+write scope and overlapping dirty paths. Link current contracts and receipts.
+Give the produced artifact or checkpoint, checks actually executed, open
+required outcomes, dependency/blocker and next action with its owner. Include
+remote/ref authority when the next action depends on Git.
 
-Stale notes and green source tests do not prove integrated runtime, artifact,
-device, network, performance or release readiness. No historical architecture,
-stage, backlog or permission is reactivated by a handoff. Use
-`docs/PROJECT_SCOPE.md` and `docs/WORKFLOW.md` for missing-input/evidence boundaries.
-Complete the authorized slice before using a handoff as the final artifact.
+Example: “Reviewed local SHA <sha> on <branch>. Reference lookup and host test
+passed from that tree. The Android artifact has no device result. Pending:
+load <artifact hash> through the named consumer on the specified AVD.”
+Use the observed result instead of copying this example's outcome.
+
+A completed slice and the enclosing task can have different status. Carry
+remaining accepted outcomes and scope decisions. Distinguish private commit,
+filtered public SHA, and deployment pin. An older task note supplies evidence;
+current scope and the selected source's instructions determine authority. Complete a still
+possible authorized slice before handing off. Source/host checks describe
+their real boundary and leave unsupported device, network, performance and
+release results explicit.

@@ -5,41 +5,35 @@ description: Evaluate agent, skill, tool or algorithm changes against actual com
 
 # Evaluate delivered outcomes
 
-Read `docs/PROJECT_SCOPE.md` and
-`docs/WORKFLOW.md#invention-criticism-and-experiments`. Main supplies the original
-task, permitted candidates and evaluation boundary. Assign `mu_agent_evaluator`
-an independent evidence question; it does not acquire implementation or
-publication authority. An algorithm comparison can use the same method when a
-real executable outcome evaluator exists.
+Define the workflow claim and acceptance before opening results. Main supplies
+task, candidate and baseline. For a narrow routing fix, exercise its actual
+entrypoint on the corrected case and a valid neighboring case. For consequential
+comparisons, assign `mu_agent_evaluator` the independent adjudication. When a
+mechanical oracle can decide, test it on a known-correct and a known-invalid
+output. If the caller supplies no reliable oracle, label human/model judgment
+and uncertainty explicitly.
 
-Bind evidence to exact task/input, root/base/candidate, consumer, model/profile,
-harness/tool/environment and run identities. Distinguish configured roles from
-observed effective model/runtime identity, and independent runs from several
-lenses in one session. Keep original proposals, criticism, revisions, artifacts,
-failed attempts and results reviewable alongside synthesis. Never substitute a
-convenient historical or wrong-root receipt for the actual candidate.
+Match source/overlay, task inputs, model/effort, permissions, tools and harness.
+Preserve exact prompts, model/tool identities, original attempts and outputs.
+Keep comparison arms and scoring inputs separate when testing independence.
+A configured role, observed admission, actual source/tool execution, collected
+evidence and completed consumer outcome are separate checkpoints. Changing
+the provider, model, access or cache makes a comparative cost result confounded.
+For external changes also check actual source binding, writer isolation,
+legacy/native fallback, retained jobs and final integration when implicated.
 
-Before comparing candidates, verify the acceptance evaluator with known-invalid
-and deceptively green examples. Cover complete consumer behavior, missed
-defects, false findings, incorrect closure, scope revision and operational
-failures; use time/token cost only after outcome quality. Include ambiguous
-requirements, a justified direct win and a useful unfamiliar alternative when
-relevant. Compare matched inputs and held-out variants; repeat where stochastic
-or measurement variance could change the conclusion. Do not claim general
-improvement from a single synthetic probe or propagate a noisy winner globally.
+For example, test a reviewer on a patch that cancels a shared connection from
+one logical stream and on a neighboring variant that closes only the stream.
+Require a finding with the affected caller and consequence on the first case,
+and a supported clean result on the second. A failure to read source remains
+an access failure. Measure input tokens, tool calls or time only after both
+outcomes meet the same correctness criteria. Count bundled bytes separately
+from actual reads and model input. Keep held-out cases for generalization and
+repeat trials when variance changes the result. Use the accepted task's actual caller for project-specific cases.
 
-Use `xray-decision-experiment` for actual candidate execution by an authorized
-worker. Preserve the distinction between scheduled, generated, evaluated and
-accepted results. A failed selector, unavailable observation, unchanged seed or
-exit-zero task runner is not a newly delivered improvement. Human/model judgment
-may explain evidence or unresolved tradeoffs; polished prose, keywords, votes,
-novelty and an LLM score cannot replace executable correctness evidence.
-
-Main adjudicates findings against the full justified objective, sends repair to
-the authorized writer and returns decisive feedback to creators, critics and
-the affected acceptance check. Evidence may revise a requirement with an
-explicit reason; silently omitted behavior is incomplete. Report observed,
-inferred and unknown separately, including exact checks and remaining gates.
-No fixed roster, issue quota, round count, grading service, scheduler or
-evolution framework is installed by this workflow. Existing models, actual
-parent permissions, capacity 23 and project-specific Git authority remain.
+Return the verdict, exact evidence, missed defects, unsupported findings,
+confounders, and capability limits. Record failures, false closure and any
+revised requirement along with final output. Use `xray-decision-experiment`
+if a fresh bounded execution can resolve the decision. Retain the existing
+qualified workflow if the comparison gives no supported improvement. Keep
+candidate, baseline and evidence identities in the existing task record.

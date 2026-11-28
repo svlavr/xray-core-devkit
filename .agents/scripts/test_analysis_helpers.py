@@ -118,9 +118,10 @@ class AnalysisHelperTests(unittest.TestCase):
 
     def test_workspace_and_partial_reference_results_remain_unknown(self):
         def workspace(path):
-            return {"result": {"content": [{"type": "text", "text": "Workspace: " + path}]}}
+            return {"result": {"content": [{"type": "text", "text": f"The `{path}` directory uses Go modules,"}]}}
         self.assertTrue(inspect_go.workspace_matches(workspace(str(self.root)), self.root))
         self.assertFalse(inspect_go.workspace_matches(workspace(str(self.root) + "-other"), self.root))
+        self.assertFalse(inspect_go.workspace_matches(workspace(str(self.root) + " other"), self.root))
         self.assertFalse(inspect_go.workspace_matches(workspace("unreported"), self.root))
         with self.assertRaisesRegex(RuntimeError, "not fully parsed"):
             inspect_go.parse_references({"result": {"content": [{"type": "text", "text": "The object has 2 references"}]}})
@@ -150,7 +151,9 @@ class AnalysisHelperTests(unittest.TestCase):
                 self.assertFalse(TRANSIENT.is_relative_to(self.root))
                 raw = out / "raw"
                 raw.mkdir()
-                texts = ["Workspace: " + str(self.root), "The object has 1 references\nLocated in the file: sample.go\nThe reference is located on line 2, which has content type Value struct{}", "context"]
+                initialized = {"result": {"instructions": "Qualified gopls v0.24.0 for the selected Go workspace."}}
+                (raw / "initialize.json").write_text(json.dumps(initialized))
+                texts = [f"The `{self.root}` directory uses Go modules,", "The object has 1 references\nLocated in the file: sample.go\nThe reference is located on line 2, which has content type Value struct{}", "context"]
                 for index, (name, text) in enumerate(zip(("go_workspace", "go_symbol_references", "go_file_context"), texts)):
                     (raw / (str(index) + "-" + name + ".json")).write_text(json.dumps({"result": {"content": [{"type": "text", "text": text}]}}))
             return subprocess.CompletedProcess(command, 0, "[]", "")
@@ -159,6 +162,7 @@ class AnalysisHelperTests(unittest.TestCase):
         self.assertEqual(result, 0)
         report = json.loads((out / "inspection.json").read_text())
         self.assertEqual(report["source_sha"], head)
+        self.assertEqual(report["gopls_version"], "v0.24.0")
         self.assertEqual(report["build_environment"]["GOFLAGS"], "-mod=readonly -tags=custom")
         self.assertEqual(report["semantic_references"]["locations"][0]["line"], 2)
         self.assertTrue(report["workspace_verified"])

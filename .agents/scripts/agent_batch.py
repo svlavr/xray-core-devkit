@@ -3,14 +3,12 @@ import contextlib
 import hashlib
 import json
 import os
-import posixpath
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
 import uuid
 from datetime import datetime, timezone
-from urllib.parse import unquote, urlsplit
 
 import workspace
 from model_router import select_route, resolve_assignment
@@ -169,7 +167,10 @@ def verify_copy(directory,manifest):
 
 
 SKILL_TREE = PurePosixPath('.agents/skills')
-MARKDOWN_LINK = re.compile(r'\]\(\s*(?:<([^>\n]+)>|([^\s)]+))')
+ROLE_SKILL_RESOURCE = re.compile(
+    r'(?<![\w./-])\.agents/skills/[a-z][a-z0-9-]*/(?:[\w.-]+/)*[\w-]+'
+    r'(?:\.[\w-]+)*(?![\w/-]|\.[\w-])')
+BARE_XRAY_SKILL = re.compile(r'(?<![\w./-])xray-[a-z0-9-]+(?![\w/-]|\.[\w-])')
 
 
 def skill_resource(path):
@@ -178,22 +179,44 @@ def skill_resource(path):
             and all(not part.startswith('.') and part.casefold() != '__pycache__' for part in parts))
 
 
-def linked_skill_resources(path, markdown):
-    """Yield local inline link targets within the skill tree."""
-    for angle, bare in MARKDOWN_LINK.findall(markdown):
-        destination = angle or bare
-        if destination.startswith(('/', '#')) or re.match(r'^[A-Za-z][A-Za-z0-9+.-]*:', destination):
-            continue
-        link = unquote(urlsplit(destination).path)
-        if not link or link.startswith('/') or '\\' in link or ':' in link:
-            continue
-        target = PurePosixPath(posixpath.normpath((path.parent / link).as_posix()))
-        if target.is_relative_to(SKILL_TREE) and skill_resource(target):
-            yield target
+def skill_selection(task, instructions, registered_skills, root, *, implementation_skills):
+    """Select role resources and explicit assignments without following documentation links."""
+    explicit_skills = task.get('skills', [])
+    explicit_resources = task.get('skill_resources', [])
+    for key, values in (('skills', explicit_skills), ('skill_resources', explicit_resources)):
+        if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+            raise ValueError(key + ' must be an array of strings')
+
+    packages = set(explicit_skills)
+    if task.get('kind') == 'implement':
+        # Neutral implementation workers retain the catalog available in source cwd.
+        packages.update(implementation_skills)
+    paths = set(ROLE_SKILL_RESOURCE.findall(instructions))
+    role_skills = registered_skills.intersection(BARE_XRAY_SKILL.findall(instructions))
+    paths.update((SKILL_TREE / name / 'SKILL.md').as_posix() for name in role_skills)
+    paths.update(explicit_resources)
+
+    for name in packages:
+        if name not in registered_skills:
+            raise ValueError('Unregistered Core skill: ' + name)
+        package = root / SKILL_TREE / name
+        paths.add((SKILL_TREE / name / 'SKILL.md').as_posix())
+        for item in package.rglob('*'):
+            resource = PurePosixPath(item.relative_to(root).as_posix())
+            if skill_resource(resource) and item.is_file():
+                paths.add(resource.as_posix())
+
+    for name in paths:
+        path = PurePosixPath(relative(name))
+        if not path.is_relative_to(SKILL_TREE) or not skill_resource(path):
+            raise ValueError('Invalid skill resource: ' + name)
+        if path.relative_to(SKILL_TREE).parts[0] not in registered_skills:
+            raise ValueError('Unregistered Core skill: ' + path.relative_to(SKILL_TREE).parts[0])
+    return paths
 
 
 def tooling_inputs(task, root=ROOT):
-    """Freeze the selected competency and bounded referenced skill packages."""
+    """Freeze the selected competency and the resources assigned to this job."""
     assignment=resolve_assignment(task,root=root)
     if assignment['action']!='DISPATCH':raise ValueError('Resolve missing inputs before freezing launch')
     paths={'.agents/orchestration/models.json','.agents/CODEX_PACK.md'}
@@ -204,52 +227,16 @@ def tooling_inputs(task, root=ROOT):
     if assignment.get('role'):
         paths.add(assignment['profile_path'])
     if assignment.get('preset'):paths.add(assignment['preset_policy_path'])
-    text=assignment.get('developer_instructions','')
-    # The profile selects competencies. Main may explicitly add another workflow
-    # skill; no task-title/keyword classifier selects a role here.
-    skills={folder.name for folder in (root/'.agents/skills').iterdir() if folder.is_dir()
-            and re.search(r'(?<![A-Za-z0-9_-])'+re.escape(folder.name)+r'(?![A-Za-z0-9_-])',text)} | set(task.get('skills',[]))
-    if task.get('kind')=='implement':
-        # Preserve the maintained source skill catalog in the neutral launch root.
-        skills.update(workspace.MANAGED_SKILLS)
-    # Local links may connect related skills. Only include explicit skill
-    # resources, excluding generated Python contents and hidden host state.
-    while skills:
-        skill = skills.pop()
-        if not re.fullmatch(r'[a-z][a-z0-9-]*',skill):
-            raise ValueError('Invalid selected skill: ' + str(skill))
-        folder = root / SKILL_TREE / skill
-        entrypoint = (folder / 'SKILL.md').relative_to(root).as_posix()
-        if entrypoint in paths:
-            continue
-        if not (root / entrypoint).is_file():
-            raise ValueError('Missing selected skill: ' + skill)
-        for item in folder.rglob('*'):
-            resource = PurePosixPath(item.relative_to(root).as_posix())
-            if not skill_resource(resource) or not item.is_file():
-                continue
-            name = resource.as_posix()
-            paths.add(name)
-            if resource.suffix == '.md':
-                text = read_worktree(root, name).decode('utf-8')
-                for target in linked_skill_resources(resource, text):
-                    if target.as_posix() not in paths:
-                        other = target.relative_to(SKILL_TREE).parts[0]
-                        if other == skill and not (root / target).is_file():
-                            raise ValueError('Missing linked skill resource: ' + target.as_posix())
-                        if other != skill:
-                            skills.add(other)
-    # Freeze the public authority documents named by the selected profile/skills.
-    texts=[text,(root/'.agents/CODEX_PACK.md').read_text(encoding='utf-8')]
-    texts.extend(read_worktree(root,path).decode('utf-8') for path in sorted(paths) if path.endswith('.md'))
-    documents=set(re.findall(r'(?<![A-Za-z0-9_])docs/[A-Za-z0-9_.-]+\.md','\n'.join(texts)))
-    while documents-paths:
-        current=documents-paths
-        for path in current:
-            body=read_worktree(root,path).decode('utf-8')
-            documents.update(re.findall(r'(?<![A-Za-z0-9_])docs/[A-Za-z0-9_.-]+\.md',body))
-        paths.update(current)
-    files={path:read_worktree(root,path) for path in sorted(paths)}
+    instructions = assignment.get('developer_instructions', '')
+    installed = {entry.parent.name for entry in (root / SKILL_TREE).glob('*/SKILL.md')
+                 if re.fullmatch(r'[a-z][a-z0-9-]*', entry.parent.name) and entry.is_file()}
+    paths.update(skill_selection(task, instructions, workspace.MANAGED_SKILLS | installed, root,
+                                 implementation_skills=workspace.MANAGED_SKILLS))
+    # Direct authority references remain available without expanding every
+    # workflow linked by them. Extra evidence belongs to the assigned input.
+    pack = read_worktree(root, '.agents/CODEX_PACK.md').decode('utf-8')
+    paths.update(re.findall(r'(?<![\w./-])docs/[A-Za-z0-9_.-]+\.md', instructions + '\n' + pack))
+    files = {name: read_worktree(root, name) for name in sorted(paths)}
     if assignment.get('role') and digest(files[assignment['profile_path']])!=assignment['profile_sha256']:
         raise RuntimeError('Role changed during capture')
     if assignment.get('preset') and digest(files[assignment['preset_policy_path']])!=assignment['preset_policy_sha256']:

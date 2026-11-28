@@ -10,14 +10,14 @@ redistributing their code or binaries.
   the actual binary version.
   [Default source license](https://github.com/golang/tools/blob/gopls/v0.24.0/LICENSE),
   [legacy source license](https://github.com/golang/tools/blob/gopls/v0.23.0/LICENSE).
-- **deadcode**, Go tools v0.50.0: BSD-style license.
-  [Source license](https://github.com/golang/tools/blob/v0.50.0/LICENSE).
+- **deadcode**, Go tools v0.53.0: BSD-style license.
+  [Source license](https://github.com/golang/tools/blob/v0.53.0/LICENSE).
 - **GitNexus 1.6.12:** PolyForm Noncommercial 1.0.0. Its permitted-purpose and
   notice requirements remain applicable, including when installed separately.
   Required Notice: Copyright Abhigyan Patwari (https://github.com/abhigyanpatwari/GitNexus)
   [Exact release license](https://github.com/abhigyanpatwari/GitNexus/blob/v1.6.12/LICENSE).
-- **Repomix 1.18.1:** MIT. [Repository](https://github.com/yamadashy/repomix).
-- **ast-grep CLI 0.51.1:** MIT. [Repository](https://github.com/ast-grep/ast-grep).
+- **Repomix 1.19.0:** MIT. [Release](https://github.com/yamadashy/repomix/releases/tag/v1.19.0).
+- **ast-grep CLI 0.51.3:** MIT. [Release](https://github.com/ast-grep/ast-grep/releases/tag/0.51.3).
 - **Gas City v1.5.1:** MIT.
   [Exact release license](https://github.com/gastownhall/gascity/blob/v1.5.1/LICENSE).
 - **Beads v1.3.4:** MIT.

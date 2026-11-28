@@ -21,17 +21,15 @@ def parse_references(response):
     locations = [{"file": filename, "line": int(line)} for filename, line in re.findall(
         r"Located in the file: (.*?)\nThe reference is located on line (\d+),", text)]
     reported = re.search(r"The object has (\d+) references", text)
-    if not reported or len(locations) != int(reported[1]):
+    if not reported or len(locations) != int(reported[1]) or any(loc["line"] < 1 for loc in locations):
         raise RuntimeError("Reference response was not fully parsed; inspect raw evidence")
     return locations
 
 
 def workspace_matches(response, repo):
     text = "\n".join(item.get("text", "") for item in response.get("result", {}).get("content", []) if item.get("type") == "text")
-    selected, text = str(repo.resolve()).replace("\\", "/"), text.replace("\\", "/")
-    if os.name == "nt":
-        selected, text = selected.casefold(), text.casefold()
-    return bool(re.search(re.escape(selected) + r"(?:[/\s\"'`]|$)", text))
+    reported = re.search(r"(?m)^The `([^`]+)` directory uses Go modules,", text)
+    return bool(reported and Path(reported[1]) == repo)
 
 
 def main(argv=None):
@@ -79,6 +77,10 @@ def main(argv=None):
     (out / "probe.log").write_text(probe.stdout + "\n" + probe.stderr, encoding="utf-8")
     if probe.returncode:
         raise RuntimeError("gopls probe failed; see " + str(out / "probe.log"))
+    initialization = json.loads((out / "raw" / "initialize.json").read_text(encoding="utf-8"))
+    version = re.search(r"Qualified gopls (v[\d.]+) ", initialization.get("result", {}).get("instructions", ""))
+    if not version:
+        raise RuntimeError("Expected a qualified gopls backend")
     responses = []
     for filename in ("0-go_workspace.json", "1-go_symbol_references.json", "2-go_file_context.json"):
         value = json.loads((out / "raw" / filename).read_text(encoding="utf-8"))
@@ -99,7 +101,8 @@ def main(argv=None):
     report = {"status": "CONSISTENT" if (before, fingerprint) == (after, after_hash) else "SOURCE_CHANGED",
         "repo": str(repo), "source_sha": before, "source_fingerprint": fingerprint, "platform": args.platform,
         "build_environment": {key: env[key] for key in ("GOOS", "GOARCH", "CGO_ENABLED", "GOWORK", "GOFLAGS")},
-        "saved_files_only": True, "workspace_verified": True, "target": {"file": str(target), "symbol": args.symbol},
+        "gopls_version": version[1], "saved_files_only": True,
+        "workspace_verified": True, "target": {"file": str(target), "symbol": args.symbol},
         "semantic_references": {"count": len(locations), "include_declarations": True, "locations": locations},
         "outline_file": outline_file, "file_context": str(out / "raw/2-go_file_context.json"),
         "raw_dir": str(out / "raw"), "seconds": round(time.perf_counter() - started, 3),

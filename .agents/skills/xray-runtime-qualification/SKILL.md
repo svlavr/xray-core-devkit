@@ -1,46 +1,38 @@
 ---
 name: xray-runtime-qualification
-description: Qualify changed native runtime behavior using selected concurrency, security, build/ABI or measured performance methods. Use only the implicated mode and real consumer; no automatic full roster, target matrix or device/release proof.
+description: Qualify a changed Xray owner, trust boundary, build target or measured hot path. Select the applicable specialist and check the actual consumer.
 ---
 
-# Qualify the changed runtime boundary
+# Select qualification by the claim
 
-Start from `docs/PROJECT_SCOPE.md`, the accepted source/contract, actual consumer
-and changed owners. Select only the mode needed and read its reference:
+Pin the changed owner and selected source/contract. Read the relevant method
+only for a consequential question, and reuse matching specialist receipts.
 
-- [Concurrency and lifecycle](references/concurrency.md): admission/retirement,
-  locks, atomics, callbacks, pools, shared carriers or blocked I/O;
-  `mu_concurrency_reviewer` owns the resource/transition and wait-graph evidence.
-- [Security](references/security.md): changed untrusted input, authentication,
-  trust/identity/routing isolation, secrets, privilege or resource admission;
-  `mu_security_reviewer` owns reachable input-to-sink and abuse-control evidence.
-- [Build, OS and ABI](references/build.md): target/tag, toolchain/dependency,
-  generated/assembly, native compatibility or artifact/binding questions;
-  `mu_build_qualifier` owns the exact selected-source/target qualification map.
-- [Measured performance](references/performance.md): optimization, contention,
-  allocations, retention, throughput, load/backpressure or quantitative claims;
-  the existing `mu_performance_reviewer` designs controlled measurements or
-  independently reviews their results in explicitly assigned modes.
+- Admission, retirement, locking, callback, shared-carrier or blocked-I/O
+  evidence. Use [concurrency](references/concurrency.md) with
+  `mu_concurrency_reviewer`.
+- Untrusted input through authorization, parser, routing, identity or
+  sensitive sink. Use the defensive [security review](references/security.md)
+  with `mu_security_reviewer`.
+- Target/tag/CGO, generated/assembly path, compile/link, binary load or ABI.
+  Use [build](references/build.md) with `mu_build_qualifier`.
+- Measured hot-path or capacity cost. Use [performance](references/performance.md)
+  with `mu_performance_reviewer`. On the same source/config and workload, compare
+  correctness, allocations, latency distribution and throughput as implicated.
+  Record sample and observation conditions for an improvement claim.
 
-Protocol/configuration/wire questions use `xray-protocol-compatibility`.
-Specialists supply distinct evidence, not competing runtime owners. Keep the
-critical reviewer for genuine interactions across boundaries and release risks;
-the behavior reviewer still checks actual consumer wiring. A single isolated
-question can stay local; useful independent questions follow
-`xray-orchestration` without a fixed roster or one-instance-per-role limit.
+Example: for a pipe-writer change, fill the pipe, let a write wait, stop
+its consumer and verify the writer returns with the contractually expected
+error and buffer ownership. The nearby `TestPipeInterrupt` is a starting
+control for interruption. Verify the new interleaving separately. A clean
+race run alone cannot prove progress. Measure a changed hot queue only after
+checking correctness in the same workload.
 
-The test architect checks that the deciding assertions detect a meaningful
-broken case and retain native countercontrols. Specialists normally assess
-source/receipts or design scoped checks. Main assigns actual builds, tests,
-profiles, fault injection and repairs to a worker with exact owned paths and
-resource limits through `xray-decision-experiment`. Advisory external work uses
-`kind=review` with the specialist instructions explicitly supplied; execution
-uses `kind=implement`. A pool label does not prove a named native role ran.
-
-Preserve failed attempts and distinguish race/logic/deadlock, exposure/impact,
-compile/link/load, and cost/correctness claims. Missing facts remain unknown;
-test success does not strengthen a native cancellation, delivery, trust or join
-contract. Evidence may justify requirement revisions with reasons, without
-silently omitting behavior. No blanket quotas, universal joins, speculative
-hardening, automatic build matrix, new service or source/publication authority.
-Parent permissions, main's selected model and capacity 23 remain unchanged.
+Main assigns only the owners of useful independent evidence. Use a test
+architect when a new assertion needs independent design, and an authorized
+worker for execution through the guarded runner. Protocol and wire changes
+need the actual caller/peer observation. Use critical review for a genuine
+interaction or a stable release decision. Apply the selected Android artifact
+check when device or binding evidence is claimed. Report the changed boundary,
+exact receipts, failed attempts and unresolved coverage without extrapolating
+source, host, device or release results.

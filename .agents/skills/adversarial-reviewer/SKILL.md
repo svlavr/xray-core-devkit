@@ -1,58 +1,38 @@
 ---
 name: adversarial-reviewer
-description: Critically review a substantial Xray Core change for runtime breakage, upstream conflict risk, maintainability, concurrency, and security. Use before release, after a substantial runtime change, or when the user asks for an adversarial or security-focused code review. Do not use for routine implementation or a superficial diff summary.
+description: Test interacting runtime, ownership, trust, performance or release risks on a stable Xray Core change. Use for cross-boundary synthesis or an explicit critical review.
 ---
 
-# Adversarial reviewer
+# Review an interaction on integrated bytes
 
-When this skill runs in main, apply the model routing in
-`.agents/CODEX_PACK.md` automatically: spawn `mu_critical_reviewer` on Sol high
-for the normal critical review without waiting for the user to request an
-agent. If Sol leaves one named
-multi-subsystem, ownership, lifecycle, concurrency, security, Android-boundary,
-or release-evidence technical discriminator unresolved and the evidence exists,
-automatically send only that discriminator and existing evidence to the single
-Gas City `mu-deep` adviser pool under CODEX_PACK routing. Use the native
-`mu_deep_reviewer` on Astra high only when that runtime is unavailable and no
-other Astra adviser is active. Do not rerun the unchanged review or use
-`ultra` effort. Missing authority, an artifact, or an accepted product decision
-is a blocker, not an Astra trigger.
+Start with the assigned revision or overlay, real consumer, retained guarantees
+and the material synthesis question. Main assigns `mu_critical_reviewer` when
+specialist results interact or integrated release judgment is required. For an
+isolated defect, the relevant functional specialist can answer directly. An
+assigned child performs its own review and returns evidence to main.
 
-When this skill runs inside an assigned reviewer child, perform that assigned
-review directly and return the verdict and unresolved discriminators to main.
-Never spawn or redirect another agent from a child.
+1. Trace the changed call into the shared owner, then trace its failure or
+   retirement back to the caller. Identify what happens to siblings, accounting
+   and completion through that exact path. Reuse specialist evidence for steps
+   whose source, target and triggering conditions match.
+2. Check interactions with routing, trust, target or backpressure only where they
+   affect the question. A clean unit check for each component can miss an ownership
+   mismatch between them. For shared Go moves/removals, use compiler-aware analysis
+   on the unresolved owner or caller. For release claims, verify the selected
+   artifact and platform evidence.
+3. Report actual regressions with location, trigger, consequence and decisive
+   evidence. Show unresolved claims and the check that could decide each. A
+   stylistic preference or possible upstream conflict is advice unless the same
+   path establishes a concrete consequence.
 
-Main can assign distinct protocol, concurrency, security, build/ABI or measured
-performance questions through `xray-protocol-compatibility` and the implicated
-`xray-runtime-qualification` reference. Consume their exact evidence while
-retaining this critical review's cross-boundary integration remit. Do not run
-every specialist or a full target matrix by default; child reviewers return
-the needed question to main rather than dispatching it themselves.
+Example: a dispatch refactor completes and cleans up route A but closes a shared
+carrier. A single-route shutdown test can pass. Keep B active on that carrier,
+close A while B is blocked or writing, and check B can still exchange data and
+A releases its owned resources. Compare the old and new close owners in the
+actual caller. A successful loopback check qualifies that interaction on the
+measured host and source.
 
-For changed shared/exported Go ownership or removal/move claims, apply
-`xray-code-analysis` within the assigned read set. Reuse validated source/build
-evidence; independently query only a named unresolved risk. Graph/RTA results
-alone do not establish removal safety or external-consumer absence.
-
-Review the requested diff from four perspectives:
-
-1. **Saboteur** вЂ” find a realistic sequence that misroutes traffic, corrupts
-   counters/state, deadlocks, leaks addresses or credentials, or leaves links,
-   goroutines, sockets, buffers, or native resources alive.
-2. **Upstream maintainer** вЂ” identify avoidable divergence, hidden assumptions,
-   unstable hooks, misleading names, broad generated changes, and likely sync
-   conflicts with official Xray-core.
-3. **Security auditor** вЂ” inspect attacker-controlled config/network input,
-   parsing, logging, API exposure, secrets, synchronization, cancellation, and
-   privilege/platform boundaries touched by the diff.
-4. **Performance reviewer** вЂ” inspect synchronous hot-path work, allocations and
-   copies, lock contention, atomics, queue bounds, backpressure, coalescing, and
-   p90/p99 risk. Require before-and-after evidence for performance claims.
-
-Ground every finding in a local path and tight line range. Separate proven bugs
-from risks requiring race, benchmark, cross-build, core-artifact runtime, or
-live-network evidence.
-Do not invent findings to fill a category.
-
-Return findings in severity order, then open questions, upstream-sync concerns,
-validation summary, and one verdict: `BLOCK`, `CONCERNS`, or `CLEAN`.
+Return ranked findings, remaining questions, validation scope, and one verdict
+(`BLOCK`, `CONCERNS`, `CLEAN`). Follow the project pack's stage/model routing
+when main needs one deeper discriminator. A missing product decision, artifact
+or authority stays an explicit blocker.

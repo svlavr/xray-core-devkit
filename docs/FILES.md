@@ -16,7 +16,11 @@ To retire an old source-side installation, use the [migration guide](MIGRATION.m
 - [Dependencies](DEPENDENCIES.md), [migration](MIGRATION.md) and [configuration](CONFIGURATION.md) cover optional tools, the source-side v1 installation and local settings.
 - [source_worktree.py](../.agents/scripts/source_worktree.py) creates a worktree from the explicitly selected repository and revision. [session.py](../.agents/scripts/session.py) binds the same source to an agent session and its MCP tools.
 - [Upstream direction](../.agents/skills/xray-upstream-direction/SKILL.md), [authoring](../.agents/skills/xray-upstream-authoring/SKILL.md) and [PR work](../.agents/skills/xray-upstream-pr/SKILL.md) cover design, implementation and review.
-- [RPRX](../.agents/skills/xray-rprx-review/SKILL.md) and [Fangliding](../.agents/skills/xray-fangliding-review/SKILL.md) provide public human engineering precedents for two [reviewer](../.codex/agents/mu_rprx_reviewer.toml) [profiles](../.codex/agents/mu_fangliding_reviewer.toml). See each skill for scope and sources.
+
+## Upstream reviewer examples
+
+- **RPRX** reviews resource ownership, dispatch boundaries and migration scope. Compare the timed-read follow-up with the original migration when reviewing endpoint handoffs. [Skill](../.agents/skills/xray-rprx-review/SKILL.md) · [Role](../.codex/agents/mu_rprx_reviewer.toml) · [Decision evidence](../.agents/skills/xray-rprx-review/references/decisions.md) · [DispatchLink discussion](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144) · [Migration in Go](https://github.com/XTLS/Xray-core/commit/56a45ad57893919bd43d7e764ab32bc5b1fb0c1e) · [Timed-read follow-up](https://github.com/XTLS/Xray-core/commit/fd54b10d976dffa184d978d37989eb5120b473f2)
+- **Fangliding** reviews the caller-visible failure and preserved behavior. The Loopback migration supplies the existing Link to the dispatcher and retains a distinct inbound tag for the new route. [Skill](../.agents/skills/xray-fangliding-review/SKILL.md) · [Role](../.codex/agents/mu_fangliding_reviewer.toml) · [Decision evidence](../.agents/skills/xray-fangliding-review/references/evidence.md) · [Loopback change in Go](https://github.com/XTLS/Xray-core/commit/d57adc6d6ad8634ccd3d99549aba29d83e7fa3e1)
 
 ## Distribution root and reader guides
 
@@ -25,7 +29,7 @@ To retire an old source-side installation, use the [migration guide](MIGRATION.m
 - [.agents/CODEX_PACK.md](../.agents/CODEX_PACK.md): compact mandatory authority/access and task-selected references read at startup; retains the complete skill/role catalog.
 - [devkit.py](../devkit.py) verifies and packages the distribution, and previews or applies a legacy installation migration.
 - [devkit-manifest.json](../devkit-manifest.json): generated public file inventory/SHA256 values read by verification, packaging, installation and audit. Regenerate with `python devkit.py manifest` after reviewing public bytes. It does not hash itself.
-- [audit.py](../audit.py): maintainer command checking verified payload for credential patterns, personal paths and local dependency resolutions; reports locations without matched secrets. Pattern checks do not replace content review.
+- [audit.py](../audit.py) checks the verified payload for credential patterns, personal paths, local dependency resolutions and broken local Markdown links, including section anchors. It reports file locations without exposing matched secrets.
 - [.gitattributes](../.gitattributes): distribution Git text policy (`text eol=lf`); maintained, not installed into a target.
 - [.gitignore](../.gitignore) excludes local settings, attachments, caches, dependencies and credentials from the toolkit repository.
 - [LICENSE](../LICENSE): toolkit license; read for use/redistribution terms.

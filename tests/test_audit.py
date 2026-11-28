@@ -41,9 +41,30 @@ class AuditTests(unittest.TestCase):
         self.assertIn('private-project-input', [f['kind'] for f in result['findings']])
 
     def test_local_guide_links_must_exist_in_the_distribution(self):
-        self.assertEqual(self.check('docs/guide.md', '[here](guide.md#setup)')['status'], 'PASS')
+        text = '## Setup\n[here](guide.md#setup)'
+        self.assertEqual(self.check('docs/guide.md', text)['status'], 'PASS')
         result = self.check('docs/guide.md', '[translation](zh-CN/GUIDE.md)')
         self.assertEqual(result['findings'][0]['kind'], 'missing-distribution-link')
+
+    def test_local_links_need_existing_markdown_anchors(self):
+        text = '# Setup\n[here](#old-setup)\n[there](guide.md#other-old-setup)'
+        result = self.check('docs/guide.md', text)
+        self.assertEqual(result['findings'], [
+            {'file': 'docs/guide.md', 'kind': 'missing-markdown-anchor', 'line': 2},
+            {'file': 'docs/guide.md', 'kind': 'missing-markdown-anchor', 'line': 3},
+        ])
+
+    def test_markdown_anchors_support_unicode_and_duplicate_headings(self):
+        text = ('# 从 1.x 迁移\n# Настройки и агенты\n# Code `DispatchLink`\n'
+                '# Code `DispatchLink`\n<a name="workspace"></a>\n'
+                '[zh](#%E4%BB%8E-1x-%E8%BF%81%E7%A7%BB) [ru](#настройки-и-агенты) '
+                '[duplicate](#code-dispatchlink-1) [named](#workspace)')
+        self.assertEqual(self.check('docs/guide.md', text)['status'], 'PASS')
+
+    def test_markdown_headings_in_code_do_not_create_anchors(self):
+        text = '```text\n# Other setup\n```\n[invalid](#other-setup)'
+        result = self.check('docs/guide.md', text)
+        self.assertEqual(result['findings'][0]['kind'], 'missing-markdown-anchor')
 
 
 if __name__ == '__main__':

@@ -13,3 +13,5 @@ Xray Core DevKit подключает к Codex инструменты анали
 [Пошаговая инструкция на русском](docs/ru/GUIDE.md) · [Скачать ZIP](https://github.com/svlavr/xray-core-devkit/archive/refs/heads/main.zip)
 
 [Установка и зависимости](docs/ru/GUIDE.md#установка) · [Два публичных PR](docs/ru/GUIDE.md#публичный-pr) · [Настройки и агенты](docs/ru/GUIDE.md#настройки-и-агенты) · [Переход с прежней версии](docs/ru/GUIDE.md#переход-с-прежней-версии)
+
+Навыки ревью с примерами изменений на Go и ссылками на обсуждения. [RPRX и Fangliding](docs/ru/GUIDE.md#примеры-ревью)

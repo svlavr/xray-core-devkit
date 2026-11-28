@@ -1,50 +1,35 @@
 ---
 name: xray-design-exploration
-description: Explore uncertain technical goals, ownership or mechanisms through complete alternatives, independent design criticism, factual research and deciding experiments. Use before selecting an uncertain design, not for a clear direct repair.
+description: Compare and independently challenge complete Xray designs when a technical decision remains open. Use source evidence or a deciding experiment before selecting a mechanism.
 ---
 
-# Explore and decide a design
+# Compare complete mechanisms
 
-Read `docs/PROJECT_SCOPE.md` and
-`docs/WORKFLOW.md#invention-criticism-and-experiments`. Main supplies the original
-outcome, authority, actual consumer and unresolved decision. Keep a clear direct
-change direct; this skill adds no mandatory design document or team roster.
+State the requested behavior, its real caller, retained guarantees and the
+decision that still matters. Include current behavior if viable. For each
+serious alternative identify which owner accepts, produces and finishes the
+work, what changes in failure or cancellation, and the concrete fact that
+would make the option unsuitable. An authorized direct repair can follow its
+normal validation when existing evidence already decides the mechanism.
 
-Main uses `xray-orchestration` to dispatch useful ready independent questions.
-An owner explorer maps reachable native behavior; `mu_solution_researcher` and
-`mu_upstream_researcher` resolve actual source/API/version/license facts;
-`mu_innovator` proposes complete alternatives. Preserve first proposals before
-exchanging critique. Consider native/configuration and small direct approaches
-as well as useful unfamiliar mechanisms. No forced novelty or idea quota.
+Example: replacing a dispatch relay with a direct `transport.Link` may
+remove independent copy loops. Compare the old pipe pair and the direct
+caller-owned endpoints. Trace which owner releases buffers after a downstream
+failure and how a blocked writer wakes. Test a successful transfer and a
+controlled stop on the same real ingress before selecting on fewer copies.
 
-Choose a problem-solving technique only when it helps: causal analogy transfers
-a mechanism with its limits; a contradiction identifies competing requirements;
-morphology varies actual design dimensions; assumption reversal and first
-principles test an unsupported premise. These are lenses, not framework imports,
-business personas, random-method registries or evidence of correctness.
+Main uses ready independent questions to choose existing roles. An explorer
+or researcher establishes source facts, `mu_innovator` develops complete
+options, and `mu_design_critic` tests actual assumptions or proposes a supported
+alternative. Preserve competing initial proposals before exchanging criticism
+when independence matters. Use the selected workflow's source/delivery
+guidance for relevant upstream facts, and bring in `mu_test_architect` only
+when the observation itself needs independent design. Use
+`xray-decision-experiment` when existing evidence leaves a deciding uncertainty.
 
-Give `mu_design_critic` the original task, candidates and their evidence. Seek a
-falsifying case, incompatible owners, missing consumer, unjustified constraint
-or stronger complete alternative. Supported acceptance with zero findings is
-valid. Researchers may disprove the critic as well as the creator. Resolve facts
-from reachable source; do not decide by agreement or a count of votes.
-
-`mu_test_architect` defines a deciding observation. Use
-`xray-decision-experiment` to assign the existing `mu_go_worker` an explicit
-experimenter mode and exact scratch write set. Main returns actual results and
-critic findings to the innovator, preserves revisions and chooses on evidence.
-An experiment recommendation, executed fixture or design report does not close
-the requested capability; continue through `xray-feature-delivery` and its real
-consumer acceptance.
-
-For competing explanations, assign independent hypotheses with confirming and
-falsifying observations and common meaningful acceptance. Keep coupled state or
-experiments under one owner. For algorithm/workflow improvement, use
-`xray-agent-evaluation` to validate the evaluator, retain successes/failures and
-select on stable observations rather than spreading a noisy single-run winner.
-
-Requirements are testable assumptions. Explain material evidence-based revisions
-and resolve genuinely human product/authority choices; never silently omit an
-agreed outcome. Main retains the selected parent model and integration/Git
-authority. Advisory roles use Sol 6.2 high; role count and capacity 23 impose no
-fixed team size, round count or quota. Workers do not dispatch nested agents.
+Give the implementer the chosen consumer path, rejected alternatives and reasons,
+the deciding evidence and any unresolved deployment or authority choice.
+Technical assumptions may be revised on evidence. Main owns integration and
+material human scope decisions. Dissent, zero findings and retaining the
+existing mechanism are valid outcomes. Continue accepted implementation
+through integrated consumer verification.

@@ -75,7 +75,7 @@ class LaunchTests(unittest.TestCase):
             'go.mod':b'module github.com/xtls/xray-core\n',
             '.agents/orchestration/models.json':(batch.ROOT/'.agents/orchestration/models.json').read_bytes(),
             '.agents/CODEX_PACK.md':b'Common English worker guidance',
-            '.agents/skills/xray-test/SKILL.md':b'Read references/selected.md',
+            '.agents/skills/xray-test/SKILL.md':b'If assigned, use [the selected detail](references/selected.md).',
             '.agents/skills/xray-test/references/selected.md':b'Selected skill reference',
         }
         for name in ('role_bootstrap.py','role_profiles.py','resource_guard.py','worker_context.py','go_mcp.py','language_policy.py','runtime_hooks.py'):
@@ -90,6 +90,7 @@ class LaunchTests(unittest.TestCase):
         target=root/'frozen';target.mkdir()
         tasks=[{'key':key,'kind':'review','role':role,'title':key,'body':'Inspect supplied inputs only.',
                 'inputs':['current']} for key,role in [('one','mu_innovator'),('two','mu_security_reviewer')]]
+        tasks[0]['skill_resources'] = ['.agents/skills/xray-test/references/selected.md']
         run_root=root/'runs'
         for task in tasks:(run_root/task['key']/'transient').mkdir(parents=True)
         native_hooks=b'{"hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"fixture native hook"}]}]}}'
@@ -172,7 +173,9 @@ class LaunchTests(unittest.TestCase):
                 self.assertNotIn('xray_gopls_worker',mcp)
                 self.assertEqual(tomllib.loads(explicit)['projects'],{str(target/'tooling'/key):{'trust_level':'trusted'}})
                 self.assertEqual(len(tomllib.loads(explicit)['hooks']['state']),4)
-                self.assertTrue((target/'tooling'/key/'.agents/skills/xray-test/references/selected.md').is_file())
+                skill = target / 'tooling' / key / '.agents/skills/xray-test'
+                self.assertTrue((skill / 'SKILL.md').is_file())
+                self.assertEqual((skill / 'references/selected.md').is_file(), key == 'one')
 
     def test_source_changes_do_not_rewrite_active_frozen_profile_or_helpers(self):
         with tempfile.TemporaryDirectory() as folder:

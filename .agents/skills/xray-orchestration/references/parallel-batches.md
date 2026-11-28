@@ -2,7 +2,7 @@
 
 The main coordinator chooses independent questions early. `batch` performs input
 delivery and native admission; Gas City performs scheduling, claims and recovery.
-Run from the canonical integration root. Before choosing the packet size, record
+Run from the DevKit root. Before choosing the packet size, record
 the task's whole ready frontier in its ignored receipt: candidate/output/owner,
 prerequisites and input readiness, lane, observed slot/resource limits and IDs
 after admission. Select every useful ready external advisory lane that fits
@@ -19,18 +19,14 @@ verify every path/ref against the supplied task before dispatch):
 {
   "batch_id": "transport-ownership-analysis",
   "sources": {
-    "scope": {
-      "ref": "WORKTREE",
-      "paths": ["docs/PROJECT_SCOPE.md", "docs/WORKFLOW.md"]
-    },
     "dns": {"ref": "HEAD", "paths": ["app/dns/dns.go"]},
     "transport": {"ref": "HEAD", "paths": ["transport/internet/hysteria/dialer.go"]}
   },
   "jobs": [
-    {"key": "dns", "kind": "review", "title": "DNS lifetime overlap",
-     "inputs": ["scope", "dns"],
-     "body": "Map the current DNS cancellation and retirement owners against the supplied plan. Return precise gaps, source locations and unknowns; do not perform the transport lane."},
-    {"key": "transport", "kind": "explore", "bounded": true,
+    {"key": "dns", "kind": "review", "role": "mu_concurrency_reviewer", "title": "DNS lifetime overlap",
+     "inputs": ["dns"],
+     "body": "Map the current DNS cancellation and retirement owners in the supplied source. Return precise gaps, source locations and unknowns; do not perform the transport lane."},
+    {"key": "transport", "kind": "explore", "role": "mu_explorer", "bounded": true,
      "title": "Hysteria cancellation inventory", "inputs": ["transport"],
      "body": "Identify the dial cancellation checks and cleanup owner in the supplied file. Return exact symbols and source lines; no broader architecture review."}
   ]
@@ -38,7 +34,7 @@ verify every path/ref against the supplied task before dispatch):
 ```
 
 ```powershell
-python .agents/scripts/orchestration.py batch .local/my-batch.json
+python .agents/scripts/orchestration.py batch .local/my-batch.json --source D:/Work/Xray-pr
 python .agents/scripts/orchestration.py batch-status transport-ownership-analysis
 ```
 
@@ -94,3 +90,15 @@ hooks fail for review; there is no blanket hook-trust bypass. This prevents new
 workers from remaining at an unseen confirmation prompt. Context windows and
 the total-scope compaction threshold apply per conversation, not across models
 or across concurrent agents.
+
+### Advisory toolkit files
+
+A role's named entrypoint and its explicitly required toolkit files accompany
+the packet. Add only required supplemental inputs. `jobs[].skills` explicitly
+selects complete installed packages. `jobs[].skill_resources` selects exact
+files under `.agents/skills/<name>/`, such as one relevant author precedent.
+A link inside an advisory skill does not add its destination to the frozen
+packet. If one optional file becomes necessary later, the reader uses the
+supplied task evidence or asks main for that exact checked file. Prepared
+implementation workers retain the existing full catalog. Previously admitted
+jobs retain their original bytes, packet identity and resume behavior.

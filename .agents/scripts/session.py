@@ -1,12 +1,49 @@
 """Run Codex with the verified local layer as explicit per-invocation settings."""
 from pathlib import Path, PurePosixPath
-import argparse,json,re,shutil,subprocess,sys,tomllib
+import argparse,hashlib,json,re,shutil,subprocess,sys,tomllib
 from workspace import ROOT, configuration as host_configuration, standalone, verify
 from resource_guard import run
 from model_router import resolve_assignment
 from role_profiles import (configuration_args as profile_args, list_profiles, override_key_shape,
                            checked_model_overrides, role_tier)
 from source_checkout import checkout_git, validate_source_checkout
+
+AUTHOR_REVIEW_SKILLS = {
+    'mu_rprx_reviewer': 'xray-rprx-review',
+    'mu_fangliding_reviewer': 'xray-fangliding-review',
+}
+
+
+def author_review_instructions(core, role):
+    """Supply the selected local entrypoint even when the child cannot read files."""
+    skill = AUTHOR_REVIEW_SKILLS.get(role)
+    if skill is None:
+        return ''
+    relative = Path('.agents/skills') / skill / 'SKILL.md'
+    path = core.resolve() / relative
+    if path.resolve() != path or not path.is_file() or path.stat().st_nlink != 1:
+        raise ValueError('Expected the direct canonical role skill: ' + relative.as_posix())
+    raw = path.read_bytes()
+    match = re.fullmatch(r'---\r?\n(.*?)\r?\n---\r?\n(.*)', raw.decode('utf-8'), flags=re.DOTALL)
+    if not match or 'name: ' + skill not in match[1].splitlines() or not match[2].strip():
+        raise ValueError('Invalid role skill entrypoint: ' + relative.as_posix())
+    return (
+        '\n\nAlready supplied local skill: ' + relative.as_posix() +
+        '\nSkill file SHA-256: ' + hashlib.sha256(raw).hexdigest() +
+        '\nApply the supplied body directly. Skip reopening its entrypoint. '
+        'Cite the launcher-provided HEAD as the verified launch pin when present. Check actual changed content '
+        'in the assigned root and recheck current status only if drift matters. If shell access prevents a '
+        'needed check, use a bound source tool or report the gap. Skip duplicate Git metadata probes.\n\n' +
+        match[2] + '\nEnd supplied skill.\n'
+    )
+
+
+DIRECT_WORKER_REPLY = '\n\nSend the final answer to the coordinating agent in English.'
+DIRECT_WORKER_PROMPT = (
+    'This is a work assignment from the primary coordinator to an internal worker. '
+    'Return the final answer to the coordinator in English.\n\n'
+)
+
 
 def configuration(core, source=None):
     if source is not None and standalone(core):
@@ -237,6 +274,21 @@ def check_overrides(tail, *, source=False, role=False):
             raise ValueError('Source tooling settings cannot be overridden: ' + key)
 
 
+def direct_worker_prompt(prompt):
+    return DIRECT_WORKER_PROMPT + prompt if prompt and prompt != '-' else prompt
+
+
+def installed_worker_tail(tail):
+    """Preserve legacy unscoped native commands and forwarded options."""
+    try:
+        _, prompt = scoped_tail(tail, execute=True)
+    except ValueError:
+        return tail
+    if not prompt or (prompt[-1] in {'review', 'resume', 'fork', 'help'} and tail[-2:-1] != ['--']):
+        return tail
+    return [*tail[:-1], direct_worker_prompt(prompt[-1])]
+
+
 def build_command(cli, core, tail, role=None, task=None, execute=False, scope=None, model_overrides=None):
     if task and not role:
         raise ValueError('A task/preset requires an explicit role')
@@ -271,7 +323,14 @@ def build_command(cli, core, tail, role=None, task=None, execute=False, scope=No
             raise ValueError('Role execution needs context: ' + assignment['reason'])
         if scope:
             assignment['developer_instructions'] += source_instructions(scope) + source_task_instructions(scope, task)
+        assignment = {**assignment, 'developer_instructions':
+                      assignment['developer_instructions'] +
+                      author_review_instructions(core, role) + DIRECT_WORKER_REPLY}
         command.extend(profile_args(assignment, model_override=models.get(role_tier(role))))
+        if prompt:
+            prompt[-1] = direct_worker_prompt(prompt[-1])
+        elif execute and scope is None:
+            tail = installed_worker_tail(tail)
     command.extend(tail)
     command.extend(prompt)
     return command

@@ -157,6 +157,11 @@ python -B .agents/scripts/session.py --source $target --source-info
 python -B .agents/scripts/resource_guard.py --cwd $target --timeout 120 -- go test ./transport
 ```
 
+### Примеры ревью
+
+- **RPRX.** При переходе на `DispatchLink` проверьте владельцев операций чтения и записи. После передачи уже открытых концов соединения отдельно проверьте задержку чтения с таймаутом. Её исправляли следующим коммитом. [Навык](../../.agents/skills/xray-rprx-review/SKILL.md) · [Комментарий RPRX](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144) · [Изменение на Go](https://github.com/XTLS/Xray-core/commit/56a45ad57893919bd43d7e764ab32bc5b1fb0c1e) · [Исправление задержки](https://github.com/XTLS/Xray-core/commit/fd54b10d976dffa184d978d37989eb5120b473f2)
+- **Fangliding.** В Loopback проверьте путь существующего `Link` и отдельно убедитесь, что тег нового маршрута не меняется у соседнего потока. [Навык](../../.agents/skills/xray-fangliding-review/SKILL.md) · [Изменение на Go](https://github.com/XTLS/Xray-core/commit/d57adc6d6ad8634ccd3d99549aba29d83e7fa3e1)
+
 ## Дополнительные инструменты
 
 gopls проверяет живые файлы выбранного дерева, в том числе ещё не закоммиченные. Для анализа нескольких пакетов и переходов между ними можно подключить GitNexus. Его граф строится для подтверждённого снимка исходников, а при расхождении с рабочими файлами используйте gopls. Repomix собирает выбранные исходники в пакет для чтения. Его граница задаётся выбранным каталогом `--source`. [Анализ Go и MCP](../ANALYSIS.md)

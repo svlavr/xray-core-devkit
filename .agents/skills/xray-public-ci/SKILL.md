@@ -3,40 +3,43 @@ name: xray-public-ci
 description: Prepare, verify and follow an explicitly authorized filtered Xray public source export and exact-source CI. Require a user-supplied export manifest; never publish private working HEAD or history directly.
 ---
 
-# Filtered public source CI
+# Verify an authorized filtered Xray export
 
-Read the selected task/contract, `docs/PROJECT_SCOPE.md`, `docs/WORKFLOW.md` and
-user-supplied `.agents/public-export.json`. The owner specifies exact source root,
-committed SHA, public destination/ref, allowlist, ancestry policy and expected CI
-jobs. Missing configuration or authority stops export; never infer them from
-this toolkit's origin or use a private project's old manifest.
+First identify whether the task is a public contribution from upstream
+history, or testing approved source through a filtered public export.
+Use the ordinary `xray-upstream-pr` workflow for the former. The export
+workflow pins a completed private source SHA, public destination/ref,
+allowlist, ancestry policy and required CI. The source owner supplies approved `.agents/project.json` and the committed `.agents/public-export.json`. The DevKit origin grants no source authority. Use only the chosen repository and publish when explicitly authorized. Package the DevKit itself with `devkit.py package`.
 
-Use `python .agents/scripts/public_export.py --repo D:/Work/Xray prepare --message
-"<public commit message>"` from the DevKit directory. Use the same
-`--repo` before `verify <receipt>` and, when authorized, `publish <receipt>`.
-This optional workflow reads the selected repository's owner-reviewed
-`.agents/project.json` and committed export manifest. Ordinary upstream PRs use
-the standard Git workflow on their selected source checkout. Require exact source/public file and blob correspondence and official or
-public-only ancestry; exclude private instructions/development documents, host
-state, credentials, raw evidence and private history. The runtime exporter always
-protects toolkit, process and host directories, including `.agents`, `.codex` and
-`.local`; an allowlist cannot override that protection. Distribute the toolkit
-itself with `devkit.py package`. Never mirror or directly push a private working
-branch. Preserve all other refs and defaults. No permanent second working copy.
+Run from the tooling directory using the reviewed policy:
 
-Record source SHA, public SHA, manifest/hash and expected jobs. Run CI only on
-the verified public tree, without private access. Follow each required check on
-that exact SHA; configured workflow names and queued jobs do not prove execution.
-Keep original fixtures, builds, ordinary OS tests, affected owner/fork race gates
-and required checks. Fix causes in the authoritative source, then create and
-verify a new export rather than patching the export as another source owner.
+```powershell
+python -B .agents/scripts/public_export.py --repo D:/Work/Xray prepare --message "Describe the approved source revision"
+$receipt = 'path returned by prepare'
+python -B .agents/scripts/public_export.py --repo D:/Work/Xray verify $receipt
+python -B .agents/scripts/public_export.py --repo D:/Work/Xray publish $receipt
+```
 
-Apply `docs/WORKFLOW.md` fixture policy by actual conflicting access pair and
-owning blobs/build. Retain every actual FAIL count and original attempt. A stock
-baseline disposition does not qualify changed or corrected fork source. Missing,
-running, skipped or cancelled is not PASS. Retry only a demonstrated transient
-failure on the same SHA, preserving the original attempt and reason.
+Use the exact receipt from `prepare`. Require committed source/file/blob
+correspondence and public-only/official ancestry. Exclude toolkit, process
+and host paths and private history. Export only reviewed source. Do not use
+an allowlist to sneak private instructions, credentials, logs or development
+material into the public tree. Preserve unrelated refs and defaults.
 
-Report exact checks/results and source, device, network, performance and release
-limits separately. No binary upload, release, PR, tag, visibility/default change,
-private-history publication or process-only source CI follows implicitly.
+Example: the public advertised SHA matches the receipt, one required Linux
+check is PASS and the race gate is still running. Report the SHA and each
+check's actual state. Keep the verification open until the required gates
+finish or an exact blocker is known. A queued, missing, skipped or cancelled
+check cannot satisfy an executed gate. Retry a demonstrated transient failure
+on the same SHA and keep the original attempt. Correct a real failure in the
+owning source and export a newly reviewed SHA.
+
+Keep original fixtures, builds, relevant OS and race gates under `docs/WORKFLOW.md`.
+Use exact conflicting accesses and blob/build ownership to attribute fixture
+failures. A stock claim needs the matched clean adopted revision, toolchain,
+flags and reproduced failure. Preserve actual FAIL counts. Fork-only contract
+tests need a prior fork control or portable native probe if the clean upstream
+lacks that API. Preserve fork obligations through the changed consumer.
+Report source, artifact, device, network, performance and release evidence
+as observed. CI export does not advance a consumer pin or create a PR, tag,
+release, binary or visibility/default change.

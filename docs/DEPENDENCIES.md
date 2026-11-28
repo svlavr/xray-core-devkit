@@ -18,9 +18,9 @@ The default selection installs gopls. `status` checks the selected binaries' com
 Choose any combination by repeating `--with`.
 
 - `deadcode` finds unreachable functions in the selected Go build. Go provisions it.
-- `repomix` provides MCP tools for packing and reading the selected source. It needs Node with npm.
-- `gitnexus` builds and queries a source graph. It needs Node with npm. Review the GitNexus PolyForm Noncommercial license for your use case. [Third-party notices](../THIRD_PARTY_NOTICES.md)
-- `ast-grep` matches Go syntax by tree pattern. It needs Node with npm.
+- `repomix` provides MCP tools for packing and reading the selected source. The pinned 1.19.0 supports progress and cancellation for packing. It needs Node 22 or newer with npm.
+- `gitnexus` builds and queries a source graph. The pinned 1.6.12 needs Node 22.18 or later in the 22.x line, or Node 24.11 or newer, with npm. Review the GitNexus PolyForm Noncommercial license for your use case. [Third-party notices](../THIRD_PARTY_NOTICES.md)
+- `ast-grep` matches Go syntax by tree pattern. It needs Node 20 or newer with npm.
 
 ```powershell
 python .agents/scripts/dependencies.py install --tools D:/Tools/xray-analysis --with repomix --with deadcode

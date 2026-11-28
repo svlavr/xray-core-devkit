@@ -38,6 +38,17 @@ class FakeNative:
 
 
 class BatchTests(unittest.TestCase):
+
+    def tooling_fixture(self, root):
+        paths = ['devkit.py', '.agents/orchestration/models.json', '.agents/CODEX_PACK.md']
+        paths += ['.agents/scripts/' + name for name in ('role_bootstrap.py', 'role_profiles.py',
+            'resource_guard.py', 'worker_context.py', 'go_mcp.py', 'language_policy.py', 'runtime_hooks.py')]
+        for name in paths:
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'fixture bytes')
+
+
     def state(self):
         p=packet();return {'batch_id':p['batch_id'],'jobs':batch.planned_jobs(p,{'linux':'/snapshot','source_head':'a'*40})}
 
@@ -237,6 +248,89 @@ class BatchTests(unittest.TestCase):
         _,selected=batch.tooling_inputs({**task,'kind':'review','skills':['xray-code-analysis']})
         self.assertIn('.agents/skills/xray-code-analysis/SKILL.md', selected)
         self.assertNotIn('.agents/skills/xray-fork-checkpoint/SKILL.md', selected)
+
+
+    def test_maintainer_reviews_freeze_only_their_assigned_author_resources(self):
+        for author, other in (('rprx', 'fangliding'), ('fangliding', 'rprx')):
+            role = f'mu_{author}_reviewer'
+            task = {'key': 'review', 'kind': 'review', 'role': role, 'body': 'Review the assigned call.'}
+            author_skill = f'.agents/skills/xray-{author}-review'
+            other_skill = f'.agents/skills/xray-{other}-review'
+            other_example = f'{other_skill}/references/code-practice.md'
+            with self.subTest(role=role), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                snapshot = root / 'frozen'
+                runs = root / 'runs'
+                (runs / 'review/transient').mkdir(parents=True)
+                _, manifest = batch.freeze_launches(
+                    snapshot, snapshot.as_posix(), [task], 'a'*40,
+                    lambda task: ['/source/current'], run_root=runs.as_posix(),
+                    run_directory=runs, native_hooks=b'{}')
+                batch.verify_copy(snapshot, manifest)
+                tooling = snapshot / 'tooling/review'
+                # Test what the detached reader can actually open in its launch root.
+                self.assertTrue((tooling / f'.codex/agents/{role}.toml').is_file())
+                self.assertTrue((tooling / f'{author_skill}/SKILL.md').is_file())
+                self.assertFalse((tooling / f'{author_skill}/references/authored-prs.md').exists())
+                self.assertFalse((tooling / other_skill).exists())
+                self.assertFalse((tooling / '.agents/skills/xray-upstream-direction').exists())
+                self.assertTrue((tooling / '.agents/scripts/role_bootstrap.py').is_file())
+                launch = json.loads((tooling / 'launch.json').read_text(encoding='utf-8'))
+                self.assertEqual(launch['assignment']['role'], role)
+                self.assertEqual(launch['assignment']['model'], 'gpt-6.2-sol')
+                self.assertEqual(launch['source_head'], 'a'*40)
+
+                _, comparison = batch.tooling_inputs({
+                    **task, 'skill_resources': [other_example]})
+                self.assertEqual(comparison[other_example], (batch.ROOT / other_example).read_bytes())
+                self.assertNotIn(f'{other_skill}/SKILL.md', comparison)
+                self.assertNotIn(f'{other_skill}/references/authored-prs.md', comparison)
+                _, two_roles = batch.tooling_inputs({
+                    **task, 'skills': [f'xray-{other}-review']})
+                self.assertIn(other_example, two_roles)
+                self.assertIn(f'{other_skill}/references/authored-prs.md', two_roles)
+                self.assertNotIn('.agents/skills/xray-upstream-direction/SKILL.md', two_roles)
+
+
+    def test_explicit_skill_resources_validate_the_exact_file_and_no_linked_expansion(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory).resolve()
+            self.tooling_fixture(source)
+            base = source / '.agents/skills/xray-rprx-review'
+            base.mkdir(parents=True)
+            (base / 'SKILL.md').write_text('[Guide](../xray-fangliding-review/guide.md)', encoding='utf-8')
+            extra = source / '.agents/skills/xray-fangliding-review'
+            extra.mkdir()
+            (extra / 'guide.md').write_text('[Optional](missing.md)', encoding='utf-8')
+            guide = '.agents/skills/xray-fangliding-review/guide.md'
+            task = {'kind': 'review'}
+            assignment = {'action': 'DISPATCH', 'developer_instructions':
+                          'Use .agents/skills/xray-rprx-review/SKILL.md.'}
+            with patch.object(batch, 'resolve_assignment', return_value=assignment):
+                _, selected = batch.tooling_inputs(task, source)
+                self.assertIn('.agents/skills/xray-rprx-review/SKILL.md', selected)
+                self.assertNotIn(guide, selected)
+                _, selected = batch.tooling_inputs(task | {'skill_resources': [guide]}, source)
+                self.assertIn(guide, selected)
+                self.assertNotIn('.agents/skills/xray-fangliding-review/missing.md', selected)
+                for invalid, error in (
+                    (['../guide.md'], 'escapes or aliases'),
+                    (['.agents/scripts/role_bootstrap.py'], 'Invalid skill resource'),
+                    (['.agents/skills/xray-fangliding-review/.local/cache.md'], 'Invalid skill resource'),
+                    (['.agents/skills/unregistered/guide.md'], 'Unregistered Core skill'),
+                    (guide, 'must be an array'),
+                ):
+                    with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, error):
+                        batch.tooling_inputs(task | {'skill_resources': invalid}, source)
+                original = extra / 'guide.md'
+                original.unlink()
+                with self.assertRaisesRegex(ValueError, 'Missing or linked evidence: ' + guide):
+                    batch.tooling_inputs(task | {'skill_resources': [guide]}, source)
+                outside = source / 'outside.md'
+                outside.write_text('Outside the selected skill resource', encoding='utf-8')
+                original.hardlink_to(outside)
+                with self.assertRaisesRegex(ValueError, 'Hard-linked evidence: ' + guide):
+                    batch.tooling_inputs(task | {'skill_resources': [guide]}, source)
 
     def test_neutral_snapshot_constructs_hooks_without_reading_mutable_city_file(self):
         from runtime_hooks import reviewed_document

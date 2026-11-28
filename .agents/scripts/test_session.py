@@ -1,4 +1,5 @@
 """Exercise real launcher construction with pure fixtures and no model or Git mutations."""
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -11,6 +12,53 @@ from role_profiles import ROOT, load_profile, override_root, preset_policy
 
 
 class SessionTests(unittest.TestCase):
+    def test_direct_author_roles_receive_only_the_selected_canonical_skill_body(self):
+        names = {
+            'mu_rprx_reviewer': 'xray-rprx-review',
+            'mu_fangliding_reviewer': 'xray-fangliding-review',
+        }
+        payloads = {role: (ROOT / '.agents/skills' / skill / 'SKILL.md').read_bytes()
+                    for role, skill in names.items()}
+        bodies = {role: raw.decode('utf-8').split('---', 2)[2] for role, raw in payloads.items()}
+        scope = {'source': 'separate-source', 'head': 'a' * 40, 'branch': None,
+                 'tooling_root': str(ROOT), 'tooling_head': 'b' * 40}
+        with patch.object(session, 'configuration_args', return_value=[]):
+            for role, selected in names.items():
+                with self.subTest(role=role):
+                    command = session.build_command('codex', ROOT, ['--json', 'Review'], role,
+                                                    execute=True, scope=scope)
+                    assignment = next(arg for arg in reversed(command) if arg.startswith('developer_instructions='))
+                    prompt = json.loads(assignment.split('=', 1)[1])
+                    self.assertEqual(prompt.count(bodies[role]), 1)
+                    self.assertIn('Already supplied local skill: .agents/skills/' + selected + '/SKILL.md', prompt)
+                    self.assertIn(hashlib.sha256(payloads[role]).hexdigest(), prompt)
+                    self.assertIn(scope['source'], prompt)
+                    self.assertNotIn(payloads[role].decode('utf-8').split('---', 2)[1], prompt)
+                    for unselected in names.keys() - {role}:
+                        self.assertNotIn(bodies[unselected], prompt)
+                    self.assertTrue(prompt.endswith(session.DIRECT_WORKER_REPLY))
+
+    def test_direct_author_skill_refuses_missing_or_malformed_entrypoint(self):
+        with tempfile.TemporaryDirectory() as directory:
+            core = Path(directory)
+            with self.assertRaisesRegex(ValueError, 'direct canonical role skill'):
+                session.author_review_instructions(core, 'mu_rprx_reviewer')
+            skill = core / '.agents/skills/xray-rprx-review/SKILL.md'
+            skill.parent.mkdir(parents=True)
+            skill.write_text('---\nname: a-different-skill\n---\nInstructions\n', encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, 'Invalid role skill entrypoint'):
+                session.author_review_instructions(core, 'mu_rprx_reviewer')
+            self.assertEqual(session.author_review_instructions(core, 'mu_reviewer'), '')
+
+    def test_direct_worker_reports_in_english_without_reinterpreting_native_cli_syntax(self):
+        original = 'Review this literal text: "code", followed by\na second line.'
+        inputs = ['--sandbox', 'read-only', '--', original]
+        self.assertEqual(session.installed_worker_tail(inputs),
+                         [*inputs[:-1], session.DIRECT_WORKER_PROMPT + original])
+        for tail in ([], ['--json', '-'], ['resume', '--last'], ['review'], ['--unknown', 'operand']):
+            with self.subTest(tail=tail):
+                self.assertEqual(session.installed_worker_tail(tail), tail)
+
     def fixture(self,directory):
         root=Path(directory).resolve();(root/'.codex').mkdir()
         (root/'.codex/config.toml').write_text('developer_instructions = "ordinary parent"\n[agents]\nenabled = true\n',encoding='utf-8')
@@ -92,7 +140,7 @@ class SessionTests(unittest.TestCase):
             for supplied in (['--json', 'review'], ['--json', '--', 'review']):
                 command = session.build_command('codex', ROOT, supplied, 'mu_reviewer',
                                                 execute=True, scope=scope)
-                self.assertEqual(command[-3:], ['--json', '--', 'review'])
+                self.assertEqual(command[-3:], ['--json', '--', session.DIRECT_WORKER_PROMPT + 'review'])
             options, prompt = session.scoped_tail(['--output-schema', 'review', '--', '-prompt'], True)
             self.assertEqual(options, ['--output-schema', 'review'])
             self.assertEqual(prompt, ['--', '-prompt'])
@@ -135,12 +183,13 @@ class SessionTests(unittest.TestCase):
         command=run.call_args.args[0]
         self.assertEqual(command[:3],['codex','-C',str(ROOT)])
         self.assertIn('exec',command)
-        self.assertEqual(command[-2:],['--json','Inspect the scoped trust sink'])
+        self.assertEqual(command[-2:], ['--json', session.DIRECT_WORKER_PROMPT + 'Inspect the scoped trust sink'])
         settings={}
         for index,argument in enumerate(command[:-1]):
             if argument=='-c':
                 key,value=command[index+1].split('=',1);settings[key]=json.loads(value)
-        self.assertEqual(settings['developer_instructions'],profile['developer_instructions'])
+        self.assertEqual(settings['developer_instructions'],
+                         profile['developer_instructions'] + session.DIRECT_WORKER_REPLY)
         self.assertEqual(settings['model'],profile['model'])
         self.assertEqual(settings['model_reasoning_effort'],'high')
         self.assertIs(settings['agents.enabled'],False)

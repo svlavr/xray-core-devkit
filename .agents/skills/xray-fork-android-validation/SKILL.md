@@ -3,23 +3,26 @@ name: xray-fork-android-validation
 description: Validate an accepted Android-targeted Xray Core artifact, including cross-build, binding symbols, native loading, ABI compatibility, lifecycle, and resource cleanup. Use only after an executable core artifact exists or when the user explicitly requests validation of that core artifact. Do not use for docs-only work, host-only Go changes, or downstream application behavior.
 ---
 
-# Accepted Android artifact validation
+# Verify the accepted Android artifact
 
-Read `docs/PROJECT_SCOPE.md`, `docs/WORKFLOW.md`, the accepted task/contract,
-current host context and exact source/build/artifact hashes.
-Use only when a real accepted Android-targeted core artifact exists or the owner
-explicitly requests its validation. Source-only/process work does not trigger it.
+Use the accepted Android artifact or the explicitly requested artifact
+validation. Establish its source SHA, file hash, build tools, target ABI,
+Android API floor, binding and actual consumer. Select only the gates needed
+for that artifact. Use guarded host commands for file and symbol checks. Run
+load and behavior checks through the declared consumer on the real device
+or AVD. Use the build reference in `xray-runtime-qualification` if you need
+the ABI/toolchain qualification procedure.
 
-Use `mu_build_qualifier` and `xray-runtime-qualification`'s build reference for
-exact source/toolchain/target/artifact/symbol evidence. Select lifecycle or trust
-specialists only where implicated. They do not replace the actual consumer's
-native load, binding or device checks, create a downstream bridge owner, or
-turn a successful cross-build into Android/VPN/TUN acceptance.
+Example: an arm64 library may have the expected machine architecture and
+declared symbol while its consumer still fails to load it because of an
+unavailable dependency. Record architecture and symbol checks as executed;
+the Android load stays failed until that consumer succeeds. Match the
+deployed artifact hash to the file checked on the host.
 
-Check target ABI/API/toolchain/binding symbols and actual native loading; run
-the agreed lifecycle/cancellation/custody/resource and packet tests on the
-declared device/AVD and consumer. Preserve platform socket/protect/underlay
-ownership and raw facts; no product caller or environment may be invented.
-Keep host/source, cross-build, executable artifact, binding, AVD/physical device,
-network, performance and release evidence distinct. Report exact commands,
-hashes, caller/device/workload, results and unsupported/unverified boundaries.
+When reached by the change, exercise startup, cancellation, release and
+restart. Report which owner closes a socket or binding and when it returns
+to baseline. Check packet handling and platform socket/protect ownership
+through the actual path when those boundaries change. Give exact commands,
+artifact hash, device/AVD, consumer and workload. State host, cross-build,
+artifact, binding, device, network, performance and release results separately.
+If the required artifact or device is missing, report the unavailable gate.

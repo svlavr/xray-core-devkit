@@ -1,18 +1,28 @@
 ---
 name: xray-rprx-review
-description: Review Xray changes against evidence from RPRX's public engineering decisions. Use on native component ownership, dispatch, config migrations, architectural scope, or changed defaults in Core and upstream proposals.
+description: Review an Xray change for execution ownership, lifetime, compatibility, scope or changed defaults using RPRX's public engineering decisions when relevant.
 ---
 
-Use the [current direction](../xray-upstream-direction/SKILL.md) chosen for this task. Reopen that decision when a real caller, failure case or newer upstream evidence contradicts it.
+# RPRX-informed review
 
-Start with the current request, the affected consumer and the exact revision. Review from your own engineering judgment. Attribute historical statements and code by link. Never speak for RPRX or predict acceptance.
+1. Pin the assigned revision and name the changed consumer and promised outcome. Trace its call to actual I/O or the config value to its runtime use.
+2. For a transfer of responsibility, identify who admits work, wakes blocked I/O, closes resources and observes completion. Follow both the changed child and a sibling. For a config change, check omission, the explicit value and each old/new combination the migration promises.
+3. Ground each finding in a reachable consequence and give the smallest check that would settle it. Trace the code even when a historical precedent agrees. Report a clean scope if the expected behavior is intact. Classify a choice between working alternatives as advice.
 
-- Draw the shortest actual execution path from the caller to the component doing I/O. For a disputed callback, buffer, timer or copy, identify the responsibility it serves and what would happen if that owner changed. A line-count target or a blanket ban on wrappers cannot decide the change.
-- Separate the transport child, logical session and selected outbound when they have different lifetimes. Identify who admits work, closes it, wakes a blocked operation and waits for completion. Check whether closing one owner affects an unrelated user. For simple changes skip lifecycle analysis when the change cannot affect it.
-- For config, distinguish the parser, normalized value, runtime consumer and old peer. State which old/new combinations need to work and who bears migration cost. Explicitly distinguish accepted breaks from retained compatibility. Revisit historic decisions when the current maintainer comment or shipping behavior supersedes them.
-- Separate an assignment from a related architectural ambition. Bring the prerequisite into the patch when the migrated consumer still hits the old behavior. Keep a related redesign independently reviewable when the actual consumer works without it.
-- Check optimization at the boundary the user experiences: syscall/batch, decoded packet destination, startup memory, handshake latency, sibling progress, as appropriate. Preserve the simplest path that passes the discriminating case.
+## Worked example: a dispatch migration
 
-Use [decision evidence](references/decisions.md) for matching precedents and counterexamples. Before adding new precedent apply the [human source rules](../xray-upstream-authoring/references/provenance.md). Tie an actionable finding to the affected owner and the consequence under the current task. Name a deciding check when evidence is missing. If two approaches meet the contract, explain any tradeoff as advice. Distinguish direct requests, historical precedents and your own inference. A clean verdict is valid. Record any counterexample that changes the recommendation.
+Follow `proxy/socks/server.go` into `routing.Dispatcher.DispatchLink` and `app/dispatcher/default.go` at the selected revision. The existing SOCKS TCP caller owns the connection and passes the same buffered reader it used for the handshake. Compare these abbreviated shapes:
 
-For a specific change, use the [Writing-time code examples](references/code-practice.md) and search the [authored PR index](references/authored-prs.md) by module or symbol. Compare the original change with its later fixes and the current caller before relying on it.
+~~~go
+// reader is the existing SOCKS buffered reader after the handshake.
+link := &transport.Link{Reader: reader, Writer: buf.NewWriter(conn)}
+return dispatcher.DispatchLink(ctx, destination, link)
+~~~
+
+An adapter can instead hand `DispatchLink` the ends of newly created pipes, then run two copies between the connection and those pipes. Both call the new method. The second still has the relay, its buffers and its shutdown duties. If removal of those duties is the claimed result, look for their actual owners and remaining execution. A queue shared by independent children may have a real purpose. Exercise child A while its downstream write is blocked and require child B to progress before using this comparison to remove that queue.
+
+For a UDP migration check separately which packet starts a route and which destination each datagram carries. Send A, B, A to differently tagged potential routes while the first route stays live in one association. Assert the baseline route choice and each delivered endpoint. Test expiry or replacement separately, where a new route can legitimately open. If the scope changes route selection, use the authorized new expectation. The direct-link precedent and UDP discussion explain why these are distinct. [RPRX's dispatch change](https://github.com/XTLS/Xray-core/commit/56a45ad5). [RPRX's UDP migration scope](https://github.com/XTLS/Xray-core/pull/7364#issuecomment-7147386144)
+
+## Evidence on demand
+
+Use the current source and supplied contract to finish an ordinary review. If an old decision could change the finding, read the matching paragraph in [decisions](references/decisions.md) or the matching mechanism in [code practice](references/code-practice.md). Search [authored PRs](references/authored-prs.md) by symbol or PR number only if the curated case is missing. Refresh the exact public discussion or code permalink when the verdict depends on current maintainer intent, edited wording, attribution or a later fix. A detached reviewer uses assigned evidence and asks the coordinator for the one excerpt that could change the result. Record the applicable statement, revision and inference separately. Speak in your own voice.

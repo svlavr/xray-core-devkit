@@ -1,48 +1,36 @@
 ---
 name: xray-protocol-compatibility
-description: Review and qualify a changed configuration, protocol, transport or peer interoperability seam through the actual consumer. Use for wire/framing, handshake, DNS/routing or named-peer compatibility claims, not an automatic full protocol matrix.
+description: Qualify a changed Xray config, proxy, transport, DNS/routing or wire seam through a real consumer or named peer. Use for targeted compatibility claims.
 ---
 
-# Qualify the selected protocol seam
+# Qualify the changed protocol path
 
-Read `docs/PROJECT_SCOPE.md` and the exact owner-supplied behavior contract.
-Select the changed seam and real caller, not every protocol in the checkout.
-Examples of relevant Xray families are VLESS/VMess, Hysteria, WireGuard, TLS,
-REALITY and XHTTP; their names alone do not establish current support or wiring.
-Use `xray-code-analysis` for reachable Go ownership and exact build selections.
+Name the source revision, supported input and peer/options under the current
+contract. Trace the changed part of config decode/Build/Start through the
+selected proxy, dispatcher/outbound, resolver/transport and native consumer.
+Main uses `mu_protocol_reviewer` when an independent compatibility question
+adds evidence. Compiler-aware analysis can resolve a shared Go owner if the
+call path remains unclear.
 
-Main assigns `mu_protocol_reviewer` the configuration-to-consumer question.
-Map supported input format -> decode/Build/Start -> DNS result and selected
-route/handler -> protocol frame/handshake -> transport -> actual consumer/peer.
-Record exact source, peer implementation/version, options and relevant defaults.
-Configuration acceptance, local startup, successful wire exchange and peer
-interoperability are separate observations. Keep native behavior and explicitly
-selected extensions distinguishable without importing another project's policy.
+Example: trace `queryStrategy` from `infra/conf/dns.go` into the selected
+resolver in `app/dns`. Compare omitted and explicit `UseIPv4` settings using
+distinguishable A and AAAA answers. Check the requested family and lookup result. If a changed default
+appears to work only because both answers are usable, add a control with
+only the family the changed path should reject or omit. Assert the caller's
+observed result and, where routing is affected, the selected path.
 
-Define only the combinations implicated by the change, including successful and
-rejecting handshakes, authentication/trust controls and relevant packet/frame or
-decoded-byte vectors. For framing/buffer changes include boundaries, truncation,
-partial read/write and packet destinations/custody where meaningful. Do not
-infer full-body delivery or remote receipt from a connection, header or byte
-counter. Name an unsupported or unknown combination explicitly.
+Use the scenarios implicated by the change. Handshake acceptance, peer
+identity, connected transport, framing and delivered payload need observations
+at their own boundaries. For frame/packet changes check boundary lengths,
+partial I/O, truncation, ordering and packet destinations when relevant.
+For a changed fault path, inject a resolver failure, peer reset or blocked
+write at the named boundary and observe caller-visible failure, cleanup and
+a retained peer/route when relevant. Use authorized fixtures and controlled,
+redacted captures. Name unsupported or untested peer combinations.
 
-Factual upstream researchers establish changed APIs, defaults, errors, versions
-and dependency consumers. The test architect designs assertions that distinguish
-native/extension and working/broken cases. An assigned worker actually executes
-them through `xray-decision-experiment`; main returns evidence to design and
-implementation owners and the behavior reviewer checks the real caller. This
-source-to-consumer comparison is required before an upstream update is called
-compatible; a compile-green refresh alone cannot establish it.
-
-Use **network-failure mode** when the changed seam needs it: identify concrete
-ingress/outbound, injected fault point (resolver failure, peer reset, stalled
-carrier), expected consumer-visible error/cancellation/cleanup and a live sibling
-or other countercontrol when relevant. Run only authorized scoped experiments;
-host injection does not prove live-network or device behavior. No extra failure
-experimenter profile or production retry/quota layer is introduced.
-
-Use `xray-runtime-qualification` and only its implicated mode for lifecycle,
-trust, performance or target/ABI questions. Keep source/host, wire peer, live
-network, artifact/device and release gates separate. Main owns selection,
-integration and explicitly authorized publication. No fixed roster, mandatory
-matrix, new runtime or automatic device acceptance follows from this skill.
+For updates, compare pinned baseline and candidate through the affected
+consumer and peer. Reuse exact matching observed checks. Assign an authorized
+experiment if an unresolved case can decide. Use runtime qualification only
+if ownership, trust, build/ABI or cost changes that conclusion. Report source,
+settings, peers, actual observations and untested conditions. Keep loopback,
+named-peer, live-network, artifact/device and release evidence distinct.

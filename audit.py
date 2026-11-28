@@ -1,16 +1,61 @@
 """Check the reviewed public distribution for host paths and credential patterns."""
+from html import unescape
 import json
 from pathlib import Path
 import re
 import sys
+import unicodedata
 from urllib.parse import unquote, urlsplit
 
 import devkit
 
 
+def markdown_anchors(data):
+    """Find section IDs for headings and explicit anchors in shipped Markdown."""
+    headings = set()
+    explicit = set()
+    fence = ''
+    previous = ''
+    lines = data.splitlines()
+    if lines and lines[0] == '---' and '---' in lines[1:]:
+        lines = lines[lines.index('---', 1) + 1:]
+    for line in lines:
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if marker and not fence:
+            fence = marker[1]
+            previous = ''
+            continue
+        if fence:
+            if marker and marker[1].startswith(fence) and not marker[2].strip():
+                fence = ''
+            continue
+        explicit.update(re.findall(r'<a\s+(?:id|name)=["\']([^"\']+)["\']', line))
+        heading = re.match(r'^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$', line)
+        if heading:
+            title = heading[1]
+        elif previous and re.fullmatch(r' {0,3}(?:=+|-+)\s*', line):
+            title = previous
+        else:
+            previous = line.strip()
+            continue
+        previous = ''
+        plain = re.sub(r'\[([^\]]+)\]\([^)]+\)|<[^>]+>', r'\1', title)
+        plain = re.sub(r'(?<!\w)(_+)(.+?)\1(?!\w)', r'\2', plain)
+        plain = unescape(plain).lower().replace(' ', '-')
+        slug = ''.join(c for c in plain if c in '-_' or unicodedata.category(c)[0] in 'LMN')
+        anchor = slug
+        suffix = 1
+        while anchor in headings:
+            anchor = f'{slug}-{suffix}'
+            suffix += 1
+        headings.add(anchor)
+    return headings | explicit
+
+
 def audit(root=devkit.ROOT):
     manifest = devkit.verify(root)
     findings = []
+    anchors = {}
     expressions = [
         ('personal-profile-path', re.compile(r'(?i)(?:[a-z]:[\\/]+Users[\\/]+(?!Public\b|<)[^\s"\'<>]+|/home/(?!<|worker/)[a-z0-9_-]+/)')),
         ('private-key', re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----')),
@@ -24,18 +69,32 @@ def audit(root=devkit.ROOT):
             # Verify local documentation links against the distributed files, including ZIP installs.
             for link in re.finditer(r'\]\(([^\s)]+)\)', data):
                 target = urlsplit(link.group(1))
-                if target.scheme or target.netloc or not target.path:
+                if target.scheme or target.netloc:
                     continue
-                dest = (root / name).parent / unquote(target.path)
+                path = unquote(target.path)
+                if path.startswith('/'):
+                    dest = root / path.lstrip('/')
+                elif path:
+                    dest = (root / name).parent / path
+                else:
+                    dest = root / name
                 try:
                     entry = dest.resolve().relative_to(root.resolve()).as_posix()
                 except ValueError:
                     entry = None
-                if entry == devkit.MANIFEST or entry in manifest['files']:
+                if entry in manifest['files'] and entry.endswith('.md') and target.fragment:
+                    if entry not in anchors:
+                        anchors[entry] = markdown_anchors((root / entry).read_text(encoding='utf-8'))
+                    if unquote(target.fragment) in anchors[entry]:
+                        continue
+                    kind = 'missing-markdown-anchor'
+                elif entry == devkit.MANIFEST or entry in manifest['files']:
                     continue
-                if entry and any(item.startswith(entry.rstrip('/') + '/') for item in manifest['files']):
+                elif entry and any(item.startswith(entry.rstrip('/') + '/') for item in manifest['files']):
                     continue
-                findings.append({'file': name, 'kind': 'missing-distribution-link',
+                else:
+                    kind = 'missing-distribution-link'
+                findings.append({'file': name, 'kind': kind,
                                  'line': data.count('\n', 0, link.start()) + 1})
         if name.endswith('package-lock.json'):
             lock = json.loads(data)

@@ -1,15 +1,22 @@
 ---
 name: xray-upstream-authoring
-description: Shape an Xray implementation before or during coding using relevant human upstream precedents. Use for changes to ownership, native config and defaults, packet or stream behavior, or peer compatibility.
+description: Implement an Xray change through the owning caller, preserving required config, wire, byte and lifetime behavior. Use for a native fix, refactor, feature or optimization.
 ---
 
-Use the [current direction](../xray-upstream-direction/SKILL.md) and the accepted scope before editing. The coordinator assigns the write set and resolves changes to the contract. Reopen a technical decision when a real caller, failed prediction or newer upstream evidence changes it. Evidence-only and read-only work stops at a recommendation.
+1. Use the coordinator's revision, write set and accepted behavior. Read the affected entrypoint and its first downstream consumer. Check the task's existing direction decision when one bears on this change.
+2. Describe the patch in terms of what the caller gains or what responsibility moves. For a fix, find the diverging branch. For a refactor, retain each required behavior as you remove work or reassign ownership. For config, follow decode, normalized value, and actual use. For a wire change, state what each supported peer sends and accepts. For an optimization, preserve behavior and name the workload, metric and predicted effect.
+3. Build the smallest complete candidate. Run or request the check that distinguishes it from the old behavior and a control for neighboring behavior. Record the baseline, exact candidate, result, and any unexecuted case. Send stable material changes to independent functional review.
 
-When a historical precedent helps choose a mechanism, use the example that addresses the same caller or guarantee. For native ownership, context, or migration, inspect [RPRX's authored implementation and follow-ups](../xray-rprx-review/references/code-practice.md). For exact failure handling, framing, configuration combinations or cross-peer behavior, inspect [Fangliding's authored implementation and follow-ups](../xray-fangliding-review/references/code-practice.md). Use the [source rules](references/provenance.md) for attribution and adoption. Apply the part whose caller and guarantee match the current task.
+## Worked example: retiring a replaced UDP connection
 
-- For a fix, name the changed branch and an input that distinguishes the repair from the failure. Preserve neighboring successful behavior.
-- For a refactor, trace the responsibilities removed and show where used behavior is preserved. Re-run the old path as a comparison when byte, shutdown or API compatibility is at stake.
-- For a new feature, trace the first real input to its consumer. When responsibility moves, identify which owner inherits each relevant duty, such as accounting or waking blocked I/O. For config, show an input, its built value and the observed consumer. For a wire change, identify what each supported peer sends and receives.
-- For an optimization, preserve the affected behavior and identify the selected path, workload, metric and expected gain before changing the code. Route measurement and performance review through `xray-runtime-qualification`.
+In `app/proxyman/inbound/worker.go`, map-key equality can survive replacement. A delayed cleanup that erases a key can remove the new connection. In the affected worker, make the comparison and removal part of the same locked transition. The local shape below assumes the caller holds the map's lock.
 
-Carry the implementation decision and a discriminating check in the existing task record. Use [comparison](../xray-upstream-direction/references/compare.md) when a material choice remains. Keep validation evidence and preserve the agreed test scope. Hand the stable code or overlay and unresolved questions to the coordinator for the independent review required by the project routing.
+~~~go
+if activeConn[key] == expected {
+    delete(activeConn, key)
+}
+~~~
+
+Trace the old producer's cleanup callback to this map and through any socket or goroutine that it also retires. Exercise create A, replace A with B at the same key, then retire A. B must still receive the next packet. The adjacent control retires B and checks that its entry and resources are released. An exact-entry change can stay in the existing owner when both checks pass. [Related Fangliding change in the UDP dispatcher](https://github.com/XTLS/Xray-core/pull/4899)
+
+Only select historical work when it could settle an open implementation choice. Ask for the matching case from the RPRX or Fangliding code-practice guide by subsystem. For an attribution or imported-code decision, use the [provenance rules](references/provenance.md). If newer upstream changes could invalidate the contract, check the specific public caller or thread before choosing. Routine implementation can proceed from the current code and authorized contract.

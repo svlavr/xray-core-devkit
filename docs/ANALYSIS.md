@@ -59,16 +59,22 @@ On Windows, GitNexus 1.6.12 uses native CSV import. The launcher chooses the sho
 
 Run graph refresh for the chosen committed source when the graph contributes
 to the task. A cold MCP graph query can return `PREPARING` and a ticket.
-Pass that ticket to `graph_wait` and repeat the query for the same source
-when ready. Check the returned root, source revision, index identity and
-semantic coverage. A dirty checkout needs live analysis, because the
+Pass that ticket to `graph_wait`. Keep waiting on the same ticket while it
+reports `PREPARING`. When ready, it returns the original query result.
+Check the returned root, source revision, index identity and semantic
+coverage. A dirty checkout needs live analysis, because the
 committed graph does not cover changed or untracked code. Use gopls and
-source reads to resolve interface dispatch, callbacks and runtime selection.
+source reads to resolve interface dispatch, callbacks and runtime selection. For
+a narrow graph lookup, give `context` the symbol and file path. Leave
+`include_content` off when the symbol and its relations answer the question.
 
 Repomix uses the selected checkout as its sandbox root. In `pack_codebase`,
 set `directory` to `.` and use an `includePatterns` filter such as
-`features/routing/dispatcher.go`. Check the returned source paths. Keep credentials, captures and
-raw logs out of requested bundles and use public services for public queries.
+`features/routing/dispatcher.go`. Review the pack metrics before reading. Use
+`grep_repomix_output` or a line range in `read_repomix_output` when only part of
+the result is relevant. Check the returned source paths. Keep credentials,
+captures and raw logs out of requested bundles and use public services for
+public queries.
 
 ## Validate and retain evidence
 

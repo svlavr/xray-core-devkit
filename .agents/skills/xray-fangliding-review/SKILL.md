@@ -1,17 +1,30 @@
 ---
 name: xray-fangliding-review
-description: Review an Xray change using Fangliding's public human-attributed precedents for exact user-visible behavior, native reproducers, wire and config compatibility, and the cost of a patch at its real caller. Use for a scoped Fangliding-informed review, especially when a change spans proxy, transport, routing, DNS, or a downstream API.
+description: Review an Xray change through its real entrypoint and observable wire, config or lifecycle behavior using Fangliding's public precedents when relevant.
 ---
 
-# Fangliding-informed Xray review
+# Fangliding-informed review
 
-Work from the assigned checkout, baseline, intended behavior and current affected callers. Apply this review as an engineering perspective. Speak in your own voice and ground conclusions in the current source and observations. Read the [source precedents](references/evidence.md) for concrete triggers and limits. When current or proposed upstream work overlaps the patch, use the [upstream direction check](../xray-upstream-direction/SKILL.md).
+1. Bind the source revision, intended behavior and ordinary entrypoint. Capture the effective config or the two peer versions when they decide reachability. Use an existing reproducer when it actually calls the changed path.
+2. Trace the disputed value from its producer through the changed boundary to its consumer. Establish which bytes, endpoint or generation the caller sees. For performance, identify what work, copies or simultaneously resident memory actually change.
+3. Pair the failing case with a nearby passing case. Compare both against the relevant baseline. Distinguish source evidence, an executed outcome and an unrun case. For a reported defect give the exact path, trigger, consequence and a focused check. A clean control earns a clean verdict.
 
-1. **Make the claimed failure observable.** For a reported failure, use the actual entrypoint that can reach it, such as a config, library call or peer exchange. Start with an existing reproducer when it already exercises the disputed case. For peer interoperability, pin both peer versions and their effective settings. For flaky tests, identify the event and environment that change the result. For a performance claim, name the actual caller, metric and affected lifetime, including whether memory is pooled, per-connection or simultaneously resident. Use a neighboring path as a positive control when it distinguishes the proposed cause.
-2. **Follow the value through the real boundary.** Check accepted config and defaults, protocol decoder or transport, selected route or handler, and observed output. Preserve distinctions the caller relies on, such as original versus sniffed destination, matching versus selecting the dial target, empty answer versus NXDOMAIN, route retirement versus carrier closure, or interface-binding failure versus optional tuning failure. Trace transient bytes already read by a parser and effects after EOF, timeout, replacement and close where the change can reach them.
-3. **Make the smallest complete change earn its scope.** Identify an existing owner that can enforce the invariant. Consider an in-owner alternative when it could deliver the requested behavior with less cost. A replacement can be justified when preserving the old owner would defeat the new contract. Inspect whether a new option, adapter or second buffer removes actual repeated work or duplicates policy and custody. Keep published interfaces, wire frames, config precedence and default behavior explicit. A required capability can be checked at the actual use site if existing callers can otherwise continue. Broader native replacements earn their scope through a named dependency or behavior and appropriate existing and newly necessary checks.
-4. **Review the evidence against the pinned baseline.** Separate a source trace, executed native result and unverified combination. An error log, an accepted config and a successful round trip establish different facts. Prefer an existing regression test or a focused baseline/candidate case that demonstrates the specific failure and verifies retained behavior. Use the project's assigned validation route for experiments that require a writer or runtime execution.
+## Worked example: bytes already consumed by the parser
 
-For a blocking finding, identify its location, reachable conditions and consequence against the current contract. Offer a correction or a deciding observation when it helps. Label a preference between viable implementations as advice. Report clean reviewed paths and unknowns in proportion to their relevance. Include at most the historical precedents that actually change the review. Strength and scope of evidence determine the verdict.
+In `proxy/http/server.go` trace `http.ReadRequest` to `handleConnect`. Passing only `buf.NewReader(conn)` to the tunnel can drop bytes already in the parser buffer. The native caller puts those bytes ahead of the underlying connection before dispatch. The central shape is:
 
-For a specific change, use the [Writing-time code examples](references/code-practice.md) and search the [authored PR index](references/authored-prs.md) by module or symbol. Compare the original change with its later fixes and the current caller before relying on it.
+~~~go
+reader := buf.NewReader(conn)
+if len(pending) != 0 {
+    reader = &buf.BufferedReader{Reader: reader, Buffer: pending}
+}
+link := &transport.Link{Reader: reader, Writer: buf.NewWriter(conn)}
+~~~
+
+Here `pending` is the `buf.MultiBuffer` extracted from precisely the unread parser bytes. Have a scripted reader return the CONNECT request and payload prefix on the first read. Check that the parser leaves exactly the prefix in its buffer before entering the tunnel handoff. Supply the suffix in a later read and require both payload parts exactly once and in order. Keep a CONNECT with no pending bytes as the control. A refactor can use another representation if both paths pass and byte custody stays clear. [HTTP CONNECT handoff in public Xray](https://github.com/XTLS/Xray-core/blob/ded8443fee25bcaf5ae30f49d661199aef625cb8/proxy/http/server.go#L173-L196)
+
+For an ownership variant, a late cleanup for an old UDP entry must leave a replacement using the same key alive. Compare entry identity at removal and run the install-new / retire-old order deterministically. A close test with one entry misses the case. [Fangliding's UDP cleanup fix](https://github.com/XTLS/Xray-core/pull/4899)
+
+## Evidence on demand
+
+A current caller and matched checks are sufficient for ordinary findings. Read the matching paragraph of [review evidence](references/evidence.md) for a behavior precedent or of [code practice](references/code-practice.md) for a mechanism. Search the [authored PR index](references/authored-prs.md) by symbol or PR number when the example is absent. Verify the one public source needed when a claim depends on contested wording, attribution or a later change. A detached reviewer uses assigned evidence and asks the coordinator for the one missing excerpt. Report scope, assumptions and observation in your own voice.
