@@ -30,6 +30,16 @@ Read `docs/MODEL_ROUTING.md`; no cheaper-model retry ladder is permitted. One As
 adviser resolves a named discriminator after Sol. Observed slots constrain the
 configured capacity 23; capacity is not a quota. Preserve active jobs/results.
 
+If Desktop reports that the shell runtime is unavailable before a command starts,
+carry that observation across the task. Stop sending commands through that runtime
+until its availability changes. If the cause is unclear, use one diagnostic that
+could distinguish it; a repeated provisioning error settles that question.
+For source reads use an available MCP bound to the assigned checkout. For a
+public upstream decision use GitHub directly and verify the relevant thread.
+A command that actually ran and returned an error can be corrected and retried.
+Respect explicit permission denials. If the remaining operation needs the shell,
+report exactly which check or action is still pending.
+
 Actual parent sandbox/approvals determine tool access. Role sandbox metadata
 states intent and grants no separate permissions. Read-only/owned-path constraints
 remain mandatory. Apply only justified task-selected capability reductions and
