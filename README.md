@@ -4,8 +4,6 @@
 
 Develop and review Xray Core with Codex. Set up the DevKit once and point each session at an explicit Xray Git checkout. Use the same 23 skills, 21 specialist roles and source-scoped analysis tools for upstream changes, pull requests and your own Xray fork.
 
-The coordinator uses the [Xray Core design direction](.agents/skills/xray-upstream-direction/SKILL.md) from the first design choice through review. Its [decision history](.agents/skills/xray-upstream-direction/references/evolution.md) explains where compatibility, ownership and retirement decisions have changed.
-
 ## Start here
 
 1. Download the [DevKit ZIP](https://github.com/svlavr/xray-core-devkit/archive/refs/heads/main.zip) or clone this repository.
@@ -13,6 +11,16 @@ The coordinator uses the [Xray Core design direction](.agents/skills/xray-upstre
 3. Open a session for the exact checkout and verify its branch, commit and Go workspace. [Configuration](docs/CONFIGURATION.md) · [Go and MCP analysis](docs/ANALYSIS.md)
 
 The baseline uses Python, Git, Go, Codex and gopls. Add Repomix, GitNexus and other analyzers when the task needs them. [Dependencies](docs/DEPENDENCIES.md)
+
+## How the DevKit handles a task
+
+Describe the outcome in your chosen chat language. The coordinator selects the relevant skills and, when independent work is useful, assigns specialists to the same source revision. Internal assignments and review reports use English.
+
+- **Understand the change.** The coordinator follows the affected value or resource from configuration or input through its caller to the observable result. Before removing a legacy component, it checks who still uses it and who will take over its responsibilities. [Xray design direction](.agents/skills/xray-upstream-direction/SKILL.md) · [Decision history](.agents/skills/xray-upstream-direction/references/evolution.md)
+- **Resolve uncertainty.** Questions about code behavior start with the selected revision. When a decision depends on maintainer intent, the coordinator consults the relevant recorded decision and checks the original issue, PR or comment if its status matters. For example, asking whether nested balancers are on the roadmap led it to the closed RFC and the maintainer's reply without a PR number in the request. [RFC and reply](https://github.com/XTLS/Xray-core/issues/7512#issuecomment-7242778070)
+- **Verify the outcome.** A DNS fallback change calls for a query that reaches the new provider and a control that preserves the default lookup. A build or ABI change calls for loading the resulting artifact on the claimed target. The final report identifies the revision, the checks actually run and any remaining gaps. [Workflow](docs/WORKFLOW.md)
+
+If Desktop cannot start its shell, the coordinator can still inspect the selected source through an available MCP or verify a public decision on GitHub. It reports any build, edit or test that still needs the shell.
 
 ## What changed
 
