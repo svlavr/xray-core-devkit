@@ -1,4 +1,4 @@
-"""Install, update and package this independent Xray Core DevKit snapshot."""
+"""Verify or package Xray Core DevKit, or migrate a legacy source installation."""
 from __future__ import annotations
 
 import argparse
@@ -7,22 +7,21 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import re
-import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = 'devkit-manifest.json'
+LEGACY_MANIFEST = 'legacy-1x-manifest.json'
 STATE = '.local/workspace/devkit-install.json'
 BEGIN = '<!-- xray-core-devkit:begin -->'
 END = '<!-- xray-core-devkit:end -->'
-GUIDANCE = '''For Xray development, read `.agents/CODEX_PACK.md` and the relevant
-`.agents/skills/*/SKILL.md`. Use `docs/PROJECT_SCOPE.md` to establish the human's
-current task and evidence boundaries. Project-specific human instructions take
-precedence over the toolkit defaults. No publication is authorized by installation.'''
-IGNORES = '.local/\n.codex/config.toml\n.codex/hooks.json\n.codex-remote-attachments/\n**/__pycache__/\n'
+LEGACY_PREFIXES = ('.agents/', '.codex/agents/', 'docs/', 'examples/')
+LEGACY_BLOCKS = ('AGENTS.md', '.gitignore')
+LEGACY_SETTINGS = ('.codex/config.toml', '.codex/hooks.json', '.local/workspace/context.json')
 
 
 def sha(data):
@@ -86,8 +85,8 @@ def public_files(root=ROOT):
                                '.agents/metrics/shared-integration.json'}:
                         raise ValueError('Project-specific input inside public payload: ' + rel)
                     files.append(rel)
-    for name in ('devkit.py', 'audit.py', 'README.md', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md',
-                 'AGENTS.md', '.gitignore', '.gitattributes'):
+    for name in ('devkit.py', 'audit.py', 'README.md', 'README.ru.md', 'README.zh-CN.md',
+                 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md', 'AGENTS.md', '.gitignore', '.gitattributes', LEGACY_MANIFEST):
         if (root / name).is_file():
             plain(root, name)
             files.append(name)
@@ -122,27 +121,6 @@ def verify(root=ROOT):
     return expected
 
 
-def payload(manifest):
-    return {p: h for p, h in manifest['files'].items()
-            if p.startswith(('.agents/', '.codex/agents/', 'docs/', 'examples/'))}
-
-
-def block(text, content, previous=None):
-    """Preserve unrelated instructions; refuse editing a modified managed block."""
-    desired = BEGIN + '\n' + content.rstrip() + '\n' + END
-    if BEGIN not in text and END not in text:
-        return text.rstrip() + ('\n\n' if text.strip() else '') + desired + '\n'
-    if text.count(BEGIN) != 1 or text.count(END) != 1:
-        raise ValueError('Ambiguous devkit managed block')
-    start, end = text.index(BEGIN), text.index(END) + len(END)
-    current = text[start:end]
-    if end < start or (current != desired and previous is not None and sha(current.encode()) != previous):
-        raise ValueError('Managed instructions were edited; reconcile them before updating')
-    if previous is None and current != desired:
-        raise ValueError('Existing devkit instructions need explicit reconciliation')
-    return text[:start] + desired + text[end:]
-
-
 def atomic_write(path, data):
     """Keep old bytes intact if a write is interrupted before replacement."""
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -160,80 +138,205 @@ def atomic_write(path, data):
             temporary.unlink()
 
 
-def install(target, *, update=False, dry_run=False, root=ROOT):
+def tracked_files(target):
+    command = ['git', '--no-optional-locks', '--no-pager', '--no-replace-objects', '-c', 'core.fsmonitor=false',
+               '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-C', str(target)]
+    for name in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE',
+                 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE'):
+        if os.environ.get(name):
+            raise ValueError('Clear the repository-specific Git setting ' + name)
+
+    def git(*args):
+        result = subprocess.run([*command, *args], capture_output=True, check=False, timeout=20,
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        if result.returncode:
+            raise ValueError(result.stderr.decode('utf-8', errors='replace').strip())
+        return result.stdout.decode('utf-8', errors='surrogateescape')
+
+    if Path(git('rev-parse', '--show-toplevel').strip()).resolve() != target:
+        raise ValueError('Select the root of the installed Xray Git checkout')
+    # Check both snapshots. A staged removal does not transfer custody to DevKit.
+    return {name.casefold() for name in (
+        git('ls-files', '--cached', '-z') + git('ls-tree', '-r', '--name-only', '-z', 'HEAD')
+    ).split('\0') if name}
+
+
+def legacy_catalog(root):
+    """Check published 1.x ownership separately from the target's mutable receipt."""
+    data = plain(root.resolve(), LEGACY_MANIFEST).read_bytes()
+    if read_manifest(root)['files'].get(LEGACY_MANIFEST) != sha(data):
+        raise ValueError('Published 1.x catalog is missing from or differs from the DevKit manifest')
+    catalog = json.loads(data)
+    if catalog.get('schema') != 1 or not catalog.get('release_manifests'):
+        raise ValueError('Unsupported published 1.x catalog')
+    return catalog
+
+
+def receipt(target, state_path):
+    try:
+        state = json.loads(state_path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        raise ValueError('No legacy DevKit receipt at ' + str(state_path)) from None
+    if (not isinstance(state, dict) or state.get('schema') not in (1, 2)
+            or not isinstance(state.get('target'), str) or Path(state['target']) != target):
+        raise ValueError('Legacy receipt belongs to another checkout or uses an unsupported schema')
+    if state['schema'] == 2:
+        if state.get('status') != 'MIGRATED':
+            raise ValueError('Unsupported migration receipt')
+        return state
+    for key in ('files', 'blocks'):
+        values = state.get(key)
+        if not isinstance(values, dict):
+            raise ValueError('Invalid legacy receipt field: ' + key)
+        seen = set()
+        for name, digest in values.items():
+            relative(name)
+            if (name.casefold() in seen or not isinstance(digest, str)
+                    or not re.fullmatch('[0-9a-f]{64}', digest)):
+                raise ValueError('Invalid or aliased legacy receipt entry: ' + name)
+            seen.add(name.casefold())
+            if key == 'files' and (not name.startswith(LEGACY_PREFIXES)
+                                   or any(part.lower() in {'.git', '.local', '.private'}
+                                          for part in PurePosixPath(name).parts)):
+                raise ValueError('Invalid legacy payload path: ' + name)
+        if key == 'blocks' and set(values) != set(LEGACY_BLOCKS):
+            raise ValueError('Invalid legacy managed blocks')
+    return state
+
+
+def without_managed_block(data, digest):
+    """Return exact surrounding bytes or None if the existing block was changed."""
+    begin, end = BEGIN.encode(), END.encode()
+    if begin not in data and end not in data:
+        return data
+    if data.count(begin) != 1 or data.count(end) != 1:
+        return None
+    start = data.index(begin)
+    stop = data.index(end) + len(end)
+    if not (start == 0 or data[start - 1:start] == b'\n'):
+        return None
+    if installed_sha(data[start:stop]) != digest:
+        return None
+    if data[stop:stop + 2] == b'\r\n':
+        stop += 2
+    elif data[stop:stop + 1] == b'\n':
+        stop += 1
+    elif stop != len(data):
+        return None
+    return data[:start] + data[stop:]
+
+
+def migrate(target, *, apply=False, root=ROOT):
+    """Retire the legacy source-local copy using its installed file hashes."""
     selected = target.absolute()
-    if selected != selected.resolve():
-        raise ValueError('Target must be a direct canonical path')
     target = selected.resolve()
-    if target == root.resolve() or not (target / 'go.mod').is_file():
-        raise ValueError('Select a separate Xray source checkout containing go.mod')
-    if not re.search(r'^module\s+github\.com/xtls/xray-core\s*$',
-                     (target / 'go.mod').read_text(encoding='utf-8'), re.M):
+    if selected != target or target == root.resolve():
+        raise ValueError('Select a direct path to the separate, installed Xray checkout')
+    module = plain(target, 'go.mod')
+    if (not module.is_file() or not re.search(r'^module\s+github\.com/xtls/xray-core\s*$',
+                                               module.read_text(encoding='utf-8'), re.M)):
         raise ValueError('Target is not an Xray Go module')
-    manifest = verify(root)
-    desired = {name: installed_sha((root / name).read_bytes()) for name in payload(manifest)}
+    tracked = tracked_files(target)
     state_path = plain(target, STATE)
-    state = json.loads(state_path.read_text(encoding='utf-8')) if state_path.exists() else None
-    if update != (state is not None):
-        raise ValueError('Use update for an installed target, install for a new target')
-    if state and (state.get('schema') != 1 or state.get('target') != str(target)):
-        raise ValueError('Installed state belongs to another target or schema')
-    prior = state['files'] if state else {}
-    # A removed file needs a reviewed explicit retirement, never recursive cleanup.
-    retired = sorted(set(prior) - set(desired))
-    if retired:
-        raise ValueError('Retired managed files require explicit review: ' + ', '.join(retired))
-    writes, conflicts = {}, []
-    for name, expected in desired.items():
-        destination = plain(target, name)
-        if destination.exists() and not destination.is_file():
-            raise ValueError('Managed destination is not a regular file: ' + name)
-        existing = destination.read_bytes() if destination.is_file() else None
-        current = installed_sha(existing) if existing is not None else None
-        previous_raw_matches = existing is not None and sha(existing) == prior.get(name)
-        if current is not None and current not in (expected, prior.get(name)) and not previous_raw_matches:
-            conflicts.append(name)
-        elif current != expected:
-            writes[name] = (root / name).read_bytes()
-    managed = {}
-    for name, content in [('AGENTS.md', GUIDANCE), ('.gitignore', IGNORES)]:
-        destination = plain(target, name)
-        if destination.exists() and not destination.is_file():
-            raise ValueError('Managed instructions are not regular files: ' + name)
-        text = destination.read_text(encoding='utf-8') if destination.exists() else ''
-        replacement = block(text, content, (state or {}).get('blocks', {}).get(name))
-        if replacement != text:
-            writes[name] = replacement.encode('utf-8')
-        managed[name] = sha((BEGIN + '\n' + content.rstrip() + '\n' + END).encode())
-    if conflicts:
-        raise ValueError('Preserved locally modified/conflicting files: ' + ', '.join(conflicts))
-    report = {'status': 'PLANNED' if dry_run else 'INSTALLED', 'target': str(target),
-              'files': len(desired), 'writes': sorted(writes), 'source': 'independent snapshot',
-              'publication_authorized': False}
-    if dry_run:
-        return report
-    # All conflicts/aliases are checked before the first write. The state is last;
-    # interrupted installs are recoverable because identical bytes are accepted.
-    for name, data in writes.items():
+    state = receipt(target, state_path)
+    if state['schema'] == 2:
+        return {**state, 'status': 'ALREADY_MIGRATED'}
+
+    catalog = legacy_catalog(root)
+    remove = {}
+    rewrite = {}
+    preserved = {}
+    for name, digest in sorted(state['files'].items()):
+        if digest not in catalog['files'].get(name, ()):
+            preserved[name] = 'no matching published 1.x file'
+            continue
         path = plain(target, name)
-        atomic_write(path, data)
-    state_path.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(state_path, (json.dumps({'schema': 1, 'target': str(target), 'files': desired,
-                                        'blocks': managed}, indent=2) + '\n').encode('utf-8'))
+        if not path.exists():
+            continue
+        relatives = (PurePosixPath(name), *PurePosixPath(name).parents)
+        if any(item.as_posix().casefold() in tracked for item in relatives):
+            preserved[name] = 'tracked by Git'
+        elif not path.is_file():
+            preserved[name] = 'now a non-file'
+        else:
+            data = path.read_bytes()
+            if installed_sha(data) == digest:
+                remove[name] = data
+            else:
+                preserved[name] = 'locally changed'
+    for name, digest in sorted(state['blocks'].items()):
+        if digest not in catalog['blocks'].get(name, ()):
+            preserved[name] = 'no matching published 1.x block'
+            continue
+        path = plain(target, name)
+        if not path.exists():
+            continue
+        if not path.is_file():
+            preserved[name] = 'now a non-file'
+            continue
+        data = path.read_bytes()
+        cleaned = without_managed_block(data, digest)
+        if cleaned is None:
+            preserved[name] = 'changed or ambiguous managed block'
+        elif cleaned != data:
+            if name == '.gitignore':
+                # Keep legacy settings and the local receipt out of Git status.
+                preserved[name] = 'retained ignore rules for local settings'
+            else:
+                rewrite[name] = (data, cleaned)
+    settings = [name for name in LEGACY_SETTINGS if os.path.lexists(target / name)]
+    report = {'schema': 2, 'status': 'MIGRATED' if apply else 'PLANNED', 'target': str(target),
+              'remove': sorted(remove), 'rewrite': sorted(rewrite), 'preserved': preserved,
+              'settings_to_review': settings}
+    if not apply:
+        return report
+    # Check all paths before the first change. Leave the v1 receipt in place
+    # until completion so an interrupted run can resume from existing bytes.
+    for name, original in [*remove.items(), *((n, pair[0]) for n, pair in rewrite.items())]:
+        if plain(target, name).read_bytes() != original:
+            raise ValueError('Path changed during migration planning: ' + name)
+    for name, (original, cleaned) in rewrite.items():
+        path = plain(target, name)
+        if path.read_bytes() != original:
+            raise ValueError('Managed block changed during migration: ' + name)
+        atomic_write(path, cleaned)
+    for name, original in remove.items():
+        path = plain(target, name)
+        if path.read_bytes() != original:
+            raise ValueError('Managed file changed during migration: ' + name)
+        path.unlink()
+    atomic_write(state_path, (json.dumps(report, indent=2) + '\n').encode('utf-8'))
     return report
 
 
 def archive(output, root=ROOT):
+    root = root.resolve()
+    manifest_data = plain(root, MANIFEST).read_bytes()
     manifest = verify(root)
+    if json.loads(manifest_data) != manifest:
+        raise ValueError('DevKit manifest changed during packaging')
     output = output.absolute()
-    if output.exists():
+    if os.path.lexists(output):
         raise ValueError('Archive already exists; select a new output path')
     output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, 'x', compression=zipfile.ZIP_DEFLATED) as handle:
-        for name in [*manifest['files'], MANIFEST]:
-            handle.writestr('xray-core-devkit/' + name, (root / name).read_bytes())
+    with tempfile.TemporaryDirectory(prefix='.devkit-package-', dir=output.parent) as staging:
+        candidate = Path(staging) / 'archive.zip'
+        with zipfile.ZipFile(candidate, 'x', compression=zipfile.ZIP_DEFLATED) as handle:
+            for name, digest in manifest['files'].items():
+                data = plain(root, name).read_bytes()
+                if sha(data) != digest:
+                    raise ValueError('Public file changed during packaging: ' + name)
+                handle.writestr('xray-core-devkit/' + name, data)
+            handle.writestr('xray-core-devkit/' + MANIFEST, manifest_data)
+        digest = sha(candidate.read_bytes())
+        # Publish the complete archive and refuse a destination created meanwhile.
+        # POSIX rename would replace it. Windows rename already refuses that case.
+        if os.name == 'nt':
+            os.rename(candidate, output)
+        else:
+            os.link(candidate, output)
     return {'status': 'PACKAGED', 'output': str(output),
-            'files': len(manifest['files']) + 1, 'sha256': sha(output.read_bytes())}
+            'files': len(manifest['files']) + 1, 'sha256': digest}
 
 
 def main():
@@ -241,10 +344,11 @@ def main():
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('manifest', help='Regenerate hashes after reviewing public files')
     sub.add_parser('verify', help='Verify the complete public distribution')
-    for name in ('install', 'update'):
-        command = sub.add_parser(name)
-        command.add_argument('--target', type=Path, required=True)
-        command.add_argument('--dry-run', action='store_true')
+    migration = sub.add_parser('migrate', help='Retire a legacy copy in an existing Xray checkout')
+    migration.add_argument('--target', type=Path, required=True)
+    mode = migration.add_mutually_exclusive_group()
+    mode.add_argument('--dry-run', action='store_true', help='Preview retirement (default)')
+    mode.add_argument('--apply', action='store_true', help='Apply the legacy retirement')
     package = sub.add_parser('package')
     package.add_argument('--output', type=Path, default=ROOT / '.local/dist/xray-core-devkit.zip')
     args = parser.parse_args()
@@ -257,13 +361,13 @@ def main():
     elif args.action == 'package':
         result = archive(args.output)
     else:
-        result = install(args.target, update=args.action == 'update', dry_run=args.dry_run)
+        result = migrate(args.target, apply=args.apply)
     print(json.dumps(result, indent=2))
 
 
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired) as error:
         print('DEVKIT_REFUSED: ' + str(error), file=sys.stderr)
         raise SystemExit(1)

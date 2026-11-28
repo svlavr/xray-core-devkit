@@ -1,6 +1,8 @@
 """Verify a user-reviewed shared-runtime ownership map against exact Git blobs."""
 import argparse
 import json
+from pathlib import Path
+import subprocess
 import sys
 
 import source_size
@@ -44,13 +46,15 @@ def validate(repo, source):
             'runtime_fingerprint': snapshot['runtime_fingerprint']}
 
 
-def main():
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, help='Xray source checkout containing the selected Git objects')
     parser.add_argument('--source', choices=('HEAD', 'INDEX'), default='HEAD')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     try:
-        print(json.dumps(validate(source_size.Repo(), args.source), indent=2))
-    except (ValueError, KeyError, OSError, json.JSONDecodeError) as exc:
+        repo = source_size.select_repository(parser, args.repo)
+        print(json.dumps({'repo': str(repo.root), **validate(repo, args.source)}, indent=2))
+    except (ValueError, KeyError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         print(json.dumps({'status': 'FAILED', 'error': str(exc)}))
         return 1
     return 0

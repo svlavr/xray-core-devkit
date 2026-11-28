@@ -570,6 +570,8 @@ def prepare(data):
 
 
 def main():
+    import workspace
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['init-context', 'configure', 'prepare', 'dispatch', 'batch', 'batch-status', 'status', 'start', 'stop', 'gc'])
     parser.add_argument('args', nargs=argparse.REMAINDER)
@@ -578,17 +580,35 @@ def main():
         if len(args.args)!=1:parser.error('init-context requires one edited JSON example path')
         print(json.dumps(init_context(args.args[0])))
         return 0
-    data = context()
     tail = args.args[1:] if args.args[:1] == ['--'] else args.args
-    if args.action in ('gc','dispatch','batch','batch-status'):
+    if args.action == 'batch':
+        request = argparse.ArgumentParser(
+            prog=parser.prog + ' batch', description='Queue read-only advisory work from one Xray checkout.')
+        request.add_argument('packet', type=Path)
+        request.add_argument('--source', type=Path, help='Exact Xray checkout containing the selected source')
+        request.add_argument('--plan', type=Path, metavar='NEW_DIRECTORY',
+                             help='Write measured packets without starting the queue')
+        batch_args = request.parse_args(tail)
+        if workspace.standalone() and batch_args.source is None:
+            request.error('Standalone DevKit batches require --source')
+    elif args.action in ('gc', 'dispatch', 'batch-status'):
         if not tail:
-            parser.error('gc requires a native command; dispatch requires a task JSON path')
-        if args.action!='gc' and len(tail)!=1:
-            parser.error('dispatch/batch take one JSON path; batch-status takes one batch ID')
+            parser.error('gc requires a native command; dispatch requires one JSON path; batch-status requires a batch ID')
+        if args.action != 'gc' and len(tail) != 1:
+            parser.error('dispatch takes one JSON path; batch-status takes one batch ID')
     else:
         if tail:
             parser.error('Extra arguments require the gc action')
         tail = [args.action, '--json']
+    if workspace.standalone() and args.action in ('prepare', 'dispatch'):
+        parser.error('prepare/dispatch require an existing configured Xray integration checkout. '
+                     'Use batch --source for standalone advisory work.')
+    data = context()
+    if args.action == 'batch' and batch_args.plan is not None:
+        from agent_batch import plan_batch
+        result = plan_batch(data, batch_args.packet, batch_args.plan, source=batch_args.source)
+        print(json.dumps(result, ensure_ascii=False))
+        return 0
     flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
     version = subprocess.check_output(command(data, ['version']),
         text=True, encoding='utf-8', creationflags=flags, timeout=15).strip()
@@ -621,7 +641,7 @@ def main():
         if args.action=='batch':
             ensure_keepalive(data)
             ensure_tmux(data)
-            result=run_batch(data,tail[0],command)
+            result=run_batch(data,batch_args.packet,command,source=batch_args.source)
         else:result=batch_status(data,tail[0],command)
         print(json.dumps(result,ensure_ascii=False))
         return 0

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 import devkit
 
@@ -16,9 +16,27 @@ def audit(root=devkit.ROOT):
         ('private-key', re.compile(r'-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----')),
         ('github-token', re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b')),
         ('credential-url', re.compile(r'https?://[^\s/@:]+:[^\s/@]+@[^\s/"\'<>]+')),
+        ('private-project-input', re.compile(r'(?i)\.private[\\/]+(?:docs[\\/]|workspace\.json\b)')),
     ]
     for name in manifest['files']:
         data = (root / name).read_text(encoding='utf-8')
+        if name.endswith('.md'):
+            # Verify local documentation links against the distributed files, including ZIP installs.
+            for link in re.finditer(r'\]\(([^\s)]+)\)', data):
+                target = urlsplit(link.group(1))
+                if target.scheme or target.netloc or not target.path:
+                    continue
+                dest = (root / name).parent / unquote(target.path)
+                try:
+                    entry = dest.resolve().relative_to(root.resolve()).as_posix()
+                except ValueError:
+                    entry = None
+                if entry == devkit.MANIFEST or entry in manifest['files']:
+                    continue
+                if entry and any(item.startswith(entry.rstrip('/') + '/') for item in manifest['files']):
+                    continue
+                findings.append({'file': name, 'kind': 'missing-distribution-link',
+                                 'line': data.count('\n', 0, link.start()) + 1})
         if name.endswith('package-lock.json'):
             lock = json.loads(data)
             for package in lock.get('packages', {}).values():

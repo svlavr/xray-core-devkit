@@ -3,13 +3,13 @@
 This is an independent public Xray-oriented Codex toolkit. Work only within the
 human-approved task. Read `.agents/CODEX_PACK.md` for mandatory authority/access
 and select its additional references by task. The distribution preserves all
-nineteen maintained roles and eighteen skills; a task need not load them all.
+21 maintained roles and 23 skills; a task need not load them all.
 
 The human selects the task root, behavior contract, exact write set, upstream
 baseline and Git/publication policy. This repository does not select, connect,
 configure, edit or publish any existing source project merely by being present.
 Toolkit maintenance uses the root containing `devkit.py`; Go/runtime work needs
-an explicitly selected installed Xray checkout. Follow `docs/PROJECT_SCOPE.md`
+an explicitly selected Xray checkout. Follow `docs/PROJECT_SCOPE.md`
 and the selected source's own instructions. Startup success grants no runtime
 acceptance or publication authority.
 
@@ -24,9 +24,9 @@ queue and explicitly authorized local commit policy.
 For substantial independent lanes, main records the ready frontier and delegates
 useful ready work before detailed analysis. Use `xray-orchestration`; select real
 role descriptions with `session.py --list-roles` and pass `role` to the actual
-route. Luna high explores; Sol 6.1 high is the ordinary role default; matching
+route. Luna high explores; Sol 6.2 high is the ordinary role default; matching
 bounded tasks select Terra high through `task.preset` before their first launch.
-Read `docs/MODEL_ROUTING.md`; no cheaper-model retry ladder is permitted. One Astra high
+Read `docs/MODEL_ROUTING.md`; no cheaper-model retry ladder is permitted. One Astra 6.2 high
 adviser resolves a named discriminator after Sol. Observed slots constrain the
 configured capacity 23; capacity is not a quota. Preserve active jobs/results.
 
@@ -45,7 +45,7 @@ validation/accounting/checkpoint policy and `docs/MAINTENANCE.md` for distributi
 verification, clean package/install/update and dependency qualification.
 
 Internal messages, analysis summaries, queries, reports, handoffs, documents and
-commit metadata use English; only main's direct human-chat replies use Russian.
+commit metadata use English; the primary coordinator replies in the saved chat language.
 Keep host settings/secrets/raw evidence/caches/build output out of Git. Public
 research services receive public queries only. Run host tests/builds through
 `resource_guard.py`, bound time/output and preserve actual failures/skips.

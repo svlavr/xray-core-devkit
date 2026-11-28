@@ -43,7 +43,7 @@ class BatchTests(unittest.TestCase):
 
     def test_bounds_and_host_paths_fail_before_dispatch(self):
         p=packet();self.assertEqual(batch.check_packet(p),'test-parallel')
-        p['jobs']=p['jobs'][:1]
+        p['jobs']=[]
         with self.assertRaises(ValueError):batch.check_packet(p)
         p=packet();p['jobs'][0]['body']='Read /mnt/e/AI/code'
         with self.assertRaises(ValueError):batch.check_packet(p)
@@ -51,7 +51,7 @@ class BatchTests(unittest.TestCase):
             with self.assertRaises(ValueError):batch.relative(path)
 
     def test_dirty_worktree_bytes_and_corrupt_copy(self):
-        with tempfile.TemporaryDirectory() as tmp,patch.object(batch.workspace,'git',return_value='a'*40):
+        with tempfile.TemporaryDirectory() as tmp,patch('source_checkout.checkout_git',return_value='a'*40):
             root=Path(tmp);(root/'owner.go').write_bytes(b'current dirty content\r\n')
             head,files,manifest=batch.capture(packet(),root)
             self.assertEqual(files['current/owner.go'],b'current dirty content\r\n')
@@ -231,11 +231,12 @@ class BatchTests(unittest.TestCase):
         _,files=batch.tooling_inputs(task)
         skills={Path(name).parent.name for name in files if name.endswith('/SKILL.md')}
         self.assertEqual(skills,batch.workspace.MANAGED_SKILLS)
-        self.assertEqual(len(skills),18)
+        self.assertEqual(len(skills),23)
         self.assertLess(len(files),512)
         self.assertLess(sum(map(len,files.values())),64*1024*1024)
         _,selected=batch.tooling_inputs({**task,'kind':'review','skills':['xray-code-analysis']})
-        self.assertEqual([name for name in selected if name.endswith('/SKILL.md')],['.agents/skills/xray-code-analysis/SKILL.md'])
+        self.assertIn('.agents/skills/xray-code-analysis/SKILL.md', selected)
+        self.assertNotIn('.agents/skills/xray-fork-checkpoint/SKILL.md', selected)
 
     def test_neutral_snapshot_constructs_hooks_without_reading_mutable_city_file(self):
         from runtime_hooks import reviewed_document
@@ -245,7 +246,8 @@ class BatchTests(unittest.TestCase):
             p=packet()
             with patch.object(batch,'capture',return_value=('a'*40,{},{})), \
                  patch.object(batch,'Path',side_effect=lambda value:base if value=='//wsl.localhost' else real_path(value)), \
-                 patch.object(batch,'prepare_run_roots'),patch.object(batch,'freeze_launches',return_value=({},{})) as freeze, \
+                 patch.object(batch,'prepare_run_roots'),patch.object(batch,'write_launches',return_value={}), \
+                 patch.object(batch,'render_launches',return_value=({},{},{})) as freeze, \
                  patch.object(batch,'read_worktree',side_effect=AssertionError('Mutable GC city hooks became snapshot authority')), \
                  patch.object(batch.subprocess,'run',return_value=subprocess.CompletedProcess([],0)):
                 result=batch.snapshot(data,p)
@@ -262,12 +264,13 @@ class BatchTests(unittest.TestCase):
             (frozen/'manifest.json').write_bytes(batch.encoded(manifest))
             p=packet();p['jobs'][0].update(previous_model='gpt-6-luna',blocker='unresolved_technical',model='formerly-ignored')
             file=root/'packet.json';file.write_text(json.dumps(p));data={'distribution':'fixture','user':'owner','city':'/city'}
-            old={'key':'one','id':'mc-retained','route':{'model':'gpt-6.1-sol','effort':'high','target':'mu-reviewer'},'phase':'routed'}
+            old={'key':'one','id':'mc-retained','route':{'model':'gpt-6.2-sol','effort':'high','target':'mu-reviewer'},'phase':'routed'}
             state={'batch_id':p['batch_id'],'namespace':batch.namespace(data),'packet_hash':batch.digest(batch.encoded(p)),
                 'evidence':{'linux':'/saved','source_head':'a'*40,'files':manifest,'manifest_sha256':batch.digest((frozen/'manifest.json').read_bytes())},'jobs':[old]}
             record=state_dir/(p['batch_id']+'.json');record.write_text(json.dumps(state))
             real_path=Path
             with patch.object(batch,'STATE',state_dir),patch.object(batch.workspace,'repository_guard'), \
+                 patch.object(batch.workspace,'standalone',return_value=False), \
                  patch.object(batch,'Path',side_effect=lambda value:remote if value=='//wsl.localhost' else real_path(value)), \
                  patch.object(batch,'select_route',side_effect=AssertionError('Retained packet was re-admitted')), \
                  patch.object(batch,'snapshot',side_effect=AssertionError('Retained helper was rewritten')), \

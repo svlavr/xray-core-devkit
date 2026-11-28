@@ -53,7 +53,7 @@ are frozen by per-file SHA256; HEAD alone does not describe dirty documents.
 
 Each job selects source aliases, has one concrete question and expected output,
 and uses existing model routing. Use `kind=explore,bounded=true` only for a narrow
-lookup; cross-owner analysis and reviews use Sol 6.1 High. The existing evidence
+lookup; cross-owner analysis and reviews use Sol 6.2 High. The existing evidence
 gate and single pool still restrict Astra. No nested delegation or source writes.
 
 Set `role` to the selected maintained competency, for example

@@ -28,11 +28,22 @@ root, branch, configured expected-branch policy, remote URL and authorized ref.
 
 Check no unrelated staged/dirty overlap, stage an exact owned-path allowlist,
 inspect content/whitespace and follow only the authorized local/remote policy.
-Use the reviewed `.agents/metrics/modules.json`; count the exact owned staged
-view with `python .agents/scripts/source_size.py snapshot --source INDEX --upstream <adopted-official-SHA>
---output .agents/metrics/source-size.json`, add that snapshot to the owned set,
-and run `python .agents/scripts/source_size.py verify --source INDEX` before commit. Run
-`python .agents/scripts/source_size.py verify --source HEAD` after commit, before any publication.
+If the selected repository uses source accounting, read its reviewed
+`.agents/metrics/modules.json`. Run these commands from the DevKit directory
+with the selected Xray path and the actual adopted upstream commit:
+
+```powershell
+$sourceRepo = 'D:/Work/Xray'
+$officialBase = '<adopted-official-SHA>'
+python .agents/scripts/ownership_map.py --repo $sourceRepo --source INDEX
+python .agents/scripts/source_size.py snapshot --repo $sourceRepo --source INDEX --upstream $officialBase --output "$sourceRepo/.agents/metrics/source-size.json"
+```
+
+Add the snapshot to the owned staged set. Run
+`python .agents/scripts/source_size.py verify --repo $sourceRepo --source INDEX`
+before committing and the same command with `--source HEAD` after committing.
+The `--repo` argument selects a checkout and `--source` selects Git objects
+within it. Use normal Git for the standard upstream PR workflow.
 Missing baseline/catalog/accounting is an explicit unresolved gate, not a
 fabricated verified footprint. Capture before/after files, per-file lengths,
 module/shared totals, added/deleted/net and growth reasons; separate categories.

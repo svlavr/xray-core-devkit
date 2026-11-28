@@ -1,256 +1,119 @@
-# Install the full configured toolkit
+# Install once and review two pull requests
 
-Installation has four steps: copy the toolkit into a source checkout, provision
-analysis dependencies, generate checkout-local settings, then launch a fresh
-Codex session. The external worker runtime has its own setup. All eighteen skills,
-nineteen roles and supporting workflows are included in the copy.
+[English](INSTALLATION.md) · [Русский](ru/GUIDE.md) · [简体中文](zh-CN/GUIDE.md)
 
-## Requirements and paths
+The examples use Windows PowerShell, Python 3.11 or newer, Git, Go, and a compatible Codex CLI with your own sign-in and model access. The Go toolchain must satisfy the selected Xray revision and the gopls dependency. Windows is the primary setup documented here. See the separate configuration for external Linux/WSL workers. [Dependencies](DEPENDENCIES.md) · [External workers](ORCHESTRATION.md)
 
-Use Windows for the primary arrangement documented here. Linux external workers
-use the separate runtime described in [orchestration](ORCHESTRATION.md). macOS
-process supervision and arbitrary Codex-compatible clients are not qualified.
+## 1. Set up the DevKit
 
-Before starting, supply:
-
-- Python 3.11+ and Git on PATH.
-- Go and Node with npm on PATH for dependency installation. The
-  [analysis lock](../.agents/dependencies/analysis-lock.json) records reference
-  Go `go1.27.0` and observed Node `v24.18.0`; provisioning discovers your existing
-  executables and does not install or enforce those host toolchain versions.
-- A Codex CLI supporting the generated multi-agent, context and MCP settings,
-  plus your own authentication and access to the configured models. The pinned
-  Linux Codex asset in the runtime lock does not install the Windows CLI.
-- Network access for Go/npm downloads and the remote Context7 and grep.app MCP endpoints.
-- A separately selected Xray Git checkout, on a named branch with an initial
-  commit. Its Go module must be exactly `github.com/xtls/xray-core`.
-
-Use canonical absolute paths without symlink/junction aliases. The examples use
-`D:/Work/Xray-core` for the **source root** and `D:/Tools/xray-analysis` for tools.
-The **DevKit root** is the download containing `devkit.py`; it cannot serve as
-the Xray source root. Check [file locations](FILES.md) if unsure which directory
-owns a command.
-
-The analysis dependencies are gopls `v0.24.0`, deadcode `v0.50.0`, GitNexus
-`1.6.12`, Repomix `1.18.1` and ast-grep CLI `0.51.1`. npm transitive versions and
-tarball integrity are recorded in included package locks. The gopls adapter's
-reference-line correction is specific to its pinned release. Review
-[third-party notices](../THIRD_PARTY_NOTICES.md), including GitNexus's
-noncommercial terms. No dependency binaries or account credentials are bundled.
-
-## 1. Copy the shared files
-
-Clone the repository or extract the ZIP. Open the DevKit root and verify it:
+Keep the DevKit, analysis tools and Xray source in separate directories. The examples use sibling directories under a new `xray-work` folder. If you downloaded the ZIP, extract it there and set `$kit` to the extracted directory containing `devkit.py`.
 
 ```powershell
-python devkit.py verify
+$work = Join-Path (Get-Location).Path 'xray-work'
+New-Item -ItemType Directory -Path $work
+$kit = Join-Path $work 'xray-core-devkit'
+$tools = Join-Path $work 'analysis-tools'
+git clone https://github.com/svlavr/xray-core-devkit.git $kit
+if ($LASTEXITCODE -ne 0) { throw 'DevKit clone failed' }
+Set-Location $kit
+
+python -B devkit.py verify
+if ($LASTEXITCODE -ne 0) { throw 'DevKit verification failed' }
+python -B .agents/scripts/dependencies.py install --tools $tools
+if ($LASTEXITCODE -ne 0) { throw 'Go analyzer installation failed' }
+python -B .agents/scripts/workspace.py setup --analysis-tools $tools --chat-language en
+if ($LASTEXITCODE -ne 0) { throw 'DevKit setup failed' }
 ```
+
+Use `auto`, `en`, `ru`, or `zh-CN` for the coordinator’s chat language. You can change it with `workspace.py language --set ru` and open a fresh session. This setup installs gopls. Add Node-based tools with `--with repomix` or `--with gitnexus` when needed, and run the same workspace setup command after changing the selection. Review GitNexus's noncommercial terms before selecting it. [Optional tools](DEPENDENCIES.md) · [Third-party notices](../THIRD_PARTY_NOTICES.md)
+
+## 2. Select the exact source revision
+
+Clone Xray once. Use an existing Xray repository instead by setting `$repository` to its top-level directory. The review function reads the public PR ref advertised by GitHub and compares it with the fetched commit before creating a local worktree. The two example PRs concern VLESS Multiplex and gRPC redial. [PR #7364](https://github.com/XTLS/Xray-core/pull/7364) · [PR #6877](https://github.com/XTLS/Xray-core/pull/6877)
 
 ```powershell
-python audit.py
+$repository = Join-Path $work 'Xray-core'
+git clone https://github.com/XTLS/Xray-core.git $repository
+if ($LASTEXITCODE -ne 0) { throw 'Xray checkout failed' }
+
+function New-XrayReview([int]$number) {
+    $upstream = 'https://github.com/XTLS/Xray-core.git'
+    $prRef = "refs/pull/$number/head"
+    $advertised = git ls-remote --exit-code $upstream $prRef
+    if ($LASTEXITCODE -ne 0) { throw "Could not read the public ref for PR #$number" }
+    $observed = ($advertised -split '\s+')[0]
+    if ($observed -notmatch '^[0-9a-f]{40}$') {
+        throw "Could not resolve the head of PR #$number"
+    }
+
+    git -C $repository fetch --no-tags $upstream $prRef
+    if ($LASTEXITCODE -ne 0) { throw 'PR fetch failed' }
+    $fetched = git -C $repository rev-parse --verify FETCH_HEAD
+    if ($LASTEXITCODE -ne 0) { throw 'Could not resolve fetched commit' }
+
+    $target = Join-Path $work "xray-pr-$number"
+    python -B .agents/scripts/source_worktree.py --repo $repository --target $target --branch "codex/review-$number" --start $fetched --expect $observed | Out-Host
+    if ($LASTEXITCODE -ne 0) { throw 'Worktree creation failed' }
+    return $target
+}
+
+$first = New-XrayReview 7364
+python -B .agents/scripts/session.py --source $first --source-info
 ```
 
-Preview exactly which target files would be written:
+Check `source`, `head`, `branch` and the Go MCP root in the result. If `--expect` reports a mismatch, repeat the GitHub observation and fetch. Keep an existing worktree for subsequent work by passing its path directly to `--source`. Creating a new worktree requires a new destination path and branch name.
+
+For a branch on a fork you own, set `--repo` to its checkout and obtain the expected commit from that fork's selected branch. If the chosen branch is already checked out, bind that checkout directly. Keep the source URL, branch or PR number, and exact commit in the review record.
+
+## 3. Ask for a source review
+
+Use one direct Go query before the first session. The example resolves the shared `Link` type in the selected checkout.
 
 ```powershell
-python devkit.py install --target D:/Work/Xray-core --dry-run
+python -B .agents/scripts/xray_analysis.py symbol --root $first --profile windows --file transport/link.go --symbol Link
+python -B .agents/scripts/session.py --source $first --
 ```
 
-Apply the copy after reviewing that output:
+In Codex, give the reviewer a concrete task.
+
+> Review PR #7364 in the assigned source checkout. Report its root and commit,
+> check `go_workspace`, and use the PR's Files changed view to identify a
+> changed VLESS Multiplex caller. Follow that caller in the local checkout.
+> Explain who owns the data link and point to a focused test. Read-only.
+
+Compare the paths returned by gopls with `$first`. For an exact PR diff,
+use the recorded PR comparison or the GitHub Files changed view. The current
+upstream branch may already contain a merged PR. The toolkit is discovered
+from the DevKit folder. Source reads, patches, Git commands and Go tests
+use the assigned worktree. [PR #7364 files](https://github.com/XTLS/Xray-core/pull/7364/files)
+
+You can invoke a named profile directly for a bounded assignment. Its configured model must be available to your account.
 
 ```powershell
-python devkit.py install --target D:/Work/Xray-core
+python -B .agents/scripts/session.py --source $first --role mu_rprx_reviewer --exec --json "Confirm the assigned Xray root and review the PR's changed link ownership. Read-only."
 ```
 
-The payload includes `.agents/`, `.codex/agents/`, `docs/` and `examples/`.
-Installation adds marked guidance to `AGENTS.md` and ignore rules to `.gitignore`,
-preserving unrelated human text. It writes a local hash receipt at
-`.local/workspace/devkit-install.json`. It does not run setup, install packages,
-select remotes, change source files or alter global Codex/account settings.
-Source-owned extra skills and roles are preserved; validation reports them
-separately from the required eighteen skills and nineteen managed roles.
+A named profile launch through the CLI and a native child launch inside a Codex session are separate execution paths. Both use the chosen source for their assignment.
 
-Conflicts are checked before payload writes. Identical existing files are
-accepted; differing existing tooling is preserved and blocks the copy. There is
-no force-overwrite switch. Reconcile each conflict before retrying. Use `update`
-when a target already has an install receipt.
+## 4. Switch to the second task
 
-## 2. Install or reuse analysis tools
-
-Change to the installed source root:
+Close the first Codex session and start another with the same DevKit.
 
 ```powershell
-cd D:/Work/Xray-core
+$second = New-XrayReview 6877
+python -B .agents/scripts/session.py --source $second --source-info
+python -B .agents/scripts/xray_analysis.py symbol --root $second --profile windows --file transport/link.go --symbol Link
+python -B .agents/scripts/session.py --source $second --
 ```
 
-Install the complete locked dependency set into your selected tools directory:
+Compare roots and commits in the two source receipts and Go query results. To inspect where source edits landed, run `git -C $first status --short` and `git -C $second status --short` separately. The DevKit is reusable across both sessions from the same directory.
 
-```powershell
-python .agents/scripts/dependencies.py install --tools D:/Tools/xray-analysis
-```
+## Troubleshooting and updates
 
-Inspect the resulting layout, or inspect an existing matching installation
-before deciding to reuse it:
+- **Missing or wrong source.** Pass the top-level path of the intended Xray Git checkout to `--source` and `--root`. It must have the `github.com/xtls/xray-core` Go module. Review the printed commit before continuing.
+- **gopls fails.** Use `dependencies.py status --tools $tools`, then `workspace.py verify` and the one-shot symbol query. Check the selected Go toolchain, package build profile and whether the dependency cache can be populated. [Analysis guide](ANALYSIS.md)
+- **Codex reports model or access errors.** Check your Codex sign-in, model availability and project trust. Keep the ordinary model available for the session and select compatible specialist profiles when the account supports them. [Configuration](CONFIGURATION.md) · [Model routing](MODEL_ROUTING.md)
+- **Optional analyzer unavailable.** Add it with the documented dependency flag, rerun setup and start a fresh session. Live gopls is the normal route for a dirty tree. [Dependencies](DEPENDENCIES.md)
+- **Updating the toolkit.** Update the DevKit checkout or unpack the next ZIP into a separate directory, verify the exact package and run setup for that copy. For an older per-checkout installation, follow the migration guide before removing previously managed files. [Migration](MIGRATION.md)
 
-```powershell
-python .agents/scripts/dependencies.py status --tools D:/Tools/xray-analysis
-```
-
-Provisioning builds gopls and deadcode with `go install`, runs `npm ci` for
-GitNexus, Repomix and ast-grep, then copies ast-grep's binary into `bin/`. These
-upstream npm packages can execute their native installation steps. Tools are
-installed under the selected root:
-
-```text
-xray-analysis/
-  bin/          gopls, deadcode, ast-grep
-  gitnexus/     locked npm installation
-  repomix/      locked npm installation
-  ast-grep/     locked npm installation
-  cache/        generated checkout-keyed analysis evidence
-```
-
-`status` reports Go binary presence and npm package metadata/version matches;
-it does not execute tools or establish server readiness. If dependency metadata
-conflicts with the lock, installation stops. For a changed lock set, choose a
-new tools directory and explicitly select it in setup. A failed download or
-build requires its actual diagnostic and a successful retry, not a generated
-server entry presented as success. Shared Go caches remain outside scratch.
-
-## 3. Generate and verify checkout settings
-
-Still in the source root:
-
-```powershell
-python .agents/scripts/workspace.py setup --analysis-tools D:/Tools/xray-analysis
-```
-
-```powershell
-python .agents/scripts/workspace.py verify
-```
-
-```powershell
-python .agents/scripts/check_core.py
-```
-
-Setup generates ignored `.local/workspace/context.json` and `.codex/config.toml`.
-It selects local HEAD as a comparison baseline unless an explicit
-`--baseline <full-40-character-SHA>` or `.agents/project.json` selects another
-local ancestor. This default is not evidence of an adopted official upstream
-base. Startup reports the root, branch, HEAD, selected baseline, remotes and
-dirty paths. Fresh source accounting is explicitly `UNINITIALIZED` until the
-owner supplies its catalog/snapshot.
-
-The local model catalog is checked if available. Absence is `UNKNOWN`; an
-incompatible catalog stops verification. Neither result authenticates your
-account. Existing manual Codex configuration is preserved and can block setup;
-follow [configuration](CONFIGURATION.md#existing-local-configuration) before
-regenerating it.
-
-## 4. Start a fresh session
-
-From the installed source root:
-
-```powershell
-python .agents/scripts/session.py --
-```
-
-The launcher verifies the local layer, passes it to `codex` as invocation
-settings and launches in the source root. Use your usual authentication and
-project trust flow. It does not override the parent model or effort. A launched
-process alone does not prove model access or successful MCP calls. Before Go
-analysis, verify the actual `go_workspace` through the selected server/profile;
-see [analysis](ANALYSIS.md).
-
-Role, settings and MCP launcher changes require fresh processes. Starting a new
-session does not restart another active chat. Editing generated config directly
-blocks later verification; edit its maintained source instead, as explained in
-[configuration](CONFIGURATION.md#editable-inputs-and-generated-state).
-
-## External orchestration
-
-The complete Gas City/Beads/Dolt/Codex runtime is retained. Its checksum-pinned
-Linux amd64 assets use the separate `.agents/runtime-lock.json`. Supply your own
-selected Linux/WSL environment, city, user, local queue, analysis tools and login.
-Follow [ORCHESTRATION.md](ORCHESTRATION.md) for bootstrap, admission, verified
-input batches and result collection. Existing environments are not selected or
-altered automatically. Main integrates worker commits; workers cannot publish
-to GitHub.
-
-## Update an installed checkout
-
-Obtain a newer reviewed DevKit through a fresh download or a normal pull in
-your DevKit clone. Updates do not retrieve new versions themselves. From that
-DevKit root, preview and apply:
-
-```powershell
-python devkit.py update --target D:/Work/Xray-core --dry-run
-```
-
-```powershell
-python devkit.py update --target D:/Work/Xray-core
-```
-
-The updater checks the target receipt and refuses locally changed managed files
-or changed managed instruction blocks. Text outside those blocks remains
-intact. Removed upstream payload paths require explicit retirement review; the
-updater does not delete them. No installed file depends on the download remaining
-available after the copy.
-
-Then return to the source root and rerun setup with your chosen tools root:
-
-```powershell
-cd D:/Work/Xray-core
-```
-
-```powershell
-python .agents/scripts/workspace.py setup --analysis-tools D:/Tools/xray-analysis
-```
-
-```powershell
-python .agents/scripts/check_core.py
-```
-
-```powershell
-python .agents/scripts/session.py --
-```
-
-Setup regeneration does not update dependencies. If the analysis lock changed,
-first install the new set into a new tools directory and pass that directory to
-setup. If you selected a different comparison baseline, pass it again or keep
-it in `.agents/project.json`: rerunning setup without either selects current
-HEAD. See [configuration](CONFIGURATION.md) for branch and baseline guards.
-
-## Troubleshooting
-
-- **Public manifest mismatch:** the DevKit bytes differ from their manifest.
-  Users should obtain an intact reviewed copy. Maintainers refresh the manifest
-  only after reviewing changes; see [maintenance](MAINTENANCE.md).
-- **Use update/install:** use `update` for a target with a receipt, and `install`
-  for a new target. Do not remove the receipt to bypass a conflict.
-- **Conflicting managed files:** preserve your local version, compare it with
-  the incoming file and reconcile deliberately before retrying. The installer
-  has no automatic merge or force mode.
-- **Wrong module, detached HEAD or branch mismatch:** use the intended source
-  checkout and named branch, then run setup for that choice. A baseline must be
-  a full locally available ancestor SHA; setup does not fetch it.
-- **Existing/edited Codex config or unignored host files:** follow the
-  [configuration recovery procedure](CONFIGURATION.md#existing-local-configuration).
-  Do not track host settings to make verification pass.
-- **Interrupted setup:** rerun the same setup command with the intended tools
-  root and baseline. Known generated files are recovered through the saved
-  digest; arbitrary manual edits are still preserved and rejected. Setup also
-  requires its `.local/workspace/.setup-probe.tmp` location to be ignored.
-- **Codex CLI unavailable:** put your compatible Windows CLI on PATH, then
-  launch a fresh session. Linux runtime bootstrap is a separate operation.
-- **Dependency metadata or executable missing:** inspect `dependencies.py status`
-  and the failed installer diagnostic. Configuration verification does not run
-  the backend. Test the needed tool in its actual root/profile.
-- **Model catalog unknown/incompatible:** check the catalog source and required
-  models. An absent catalog is missing local evidence; model login/access still
-  needs its own successful operation. Do not lower policy values merely to hide
-  a capability mismatch.
-
-Toolkit checks cover tooling and synthetic fixtures only. Real Xray behavior,
-Android artifacts/devices, network routes, performance, authenticated workers
-and releases require their own exact-source evidence.
+Go tests, builds and public export require the task's usual authorization and specific acceptance. [Project scope](PROJECT_SCOPE.md)

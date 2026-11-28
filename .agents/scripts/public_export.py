@@ -6,24 +6,23 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 import uuid
 
-from workspace import ROOT, FLAGS, git_executable, host_target, repository_guard
+from source_checkout import git_command, git_environment, validate_source_checkout
+from workspace import ROOT, FLAGS, git_executable, host_target, project_settings, repository_guard, standalone
 
 MANIFEST = '.agents/public-export.json'
 PRIVATE_DIRS = {'.agents', '.codex', '.private', '.local', '.git', '.codex-remote-attachments'}
 PRIVATE_FILES = {'agents.md', 'agents.override.md', '.env'}
+SELECTED_REPO = None
 
 def run(*args, data=None, index=None, timeout=25, allowed=(0,)):
-    env = os.environ.copy()
-    for name in ['GIT_INDEX_FILE', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR',
-                 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES']:
-        env.pop(name, None)
+    env = git_environment()
     if index is not None:
         env['GIT_INDEX_FILE'] = str(index)
-    command = [git_executable(), '--no-pager', '--no-optional-locks', '-c', 'core.fsmonitor=false',
-               '-c', 'gc.auto=0', '-c', 'maintenance.auto=false', '-C', str(ROOT), *args]
+    command = git_command(*args, checkout=SELECTED_REPO or ROOT, binary=git_executable())
     result = subprocess.run(command, input=data, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             env=env, creationflags=FLAGS, timeout=timeout)
     time.sleep(0.05)
@@ -187,16 +186,32 @@ def public_history(candidate, source, manifest):
                 raise RuntimeError('Unreviewed path/mode in public ancestry: ' + path)
         previous = commit
 
+def source_policy():
+    if SELECTED_REPO is None:
+        return repository_guard()
+    settings = project_settings(root=SELECTED_REPO)
+    context = host_target('.local/workspace/context.json', root=SELECTED_REPO)
+    if context.is_file() and json.loads(context.read_text(encoding='utf-8')).get('worker'):
+        raise RuntimeError('Worker checkouts cannot prepare or publish public exports')
+    return settings
+
+
 def clean_source():
     # Worker copies inherit tracked policy/manifest bytes, never publication authority.
     # Treat even a dangling marker link as worker state and refuse before Git reads.
-    if os.path.lexists(ROOT / '.local/workspace/worker.json'):
+    if os.path.lexists((SELECTED_REPO or ROOT) / '.local/workspace/worker.json'):
         raise RuntimeError('Worker checkouts cannot prepare or publish public exports')
-    p = repository_guard()
+    p = source_policy()
     if p.get('worker'):
         raise RuntimeError('Worker checkouts cannot prepare or publish public exports')
     if p.get('public_push_mode') != 'filtered-export-only':
         raise RuntimeError('Explicit filtered-export-only project policy is required')
+    if SELECTED_REPO is not None:
+        branch = run('branch', '--show-current').decode().strip()
+        if not branch or branch != p.get('expected_branch', branch):
+            raise RuntimeError('Select the named source branch approved for this export')
+        if 'baseline' in p:
+            run('merge-base', '--is-ancestor', oid(p['baseline']), 'HEAD')
     if run('status', '--porcelain', '--untracked-files=all').strip():
         raise RuntimeError('Commit and review all owned work before preparing/publishing an export')
     source = oid(run('rev-parse', 'HEAD').decode().strip())
@@ -210,8 +225,15 @@ def clean_source():
             raise RuntimeError('Export manifest differs from project policy: ' + key)
     return source
 
+def export_path(name):
+    directory = '.local/export'
+    if SELECTED_REPO is not None:
+        directory += '/' + hashlib.sha256(os.fsencode(SELECTED_REPO)).hexdigest()
+    return host_target(f'{directory}/{name}')
+
+
 def build_tree(selected):
-    index = host_target('.local/export/index-' + uuid.uuid4().hex)
+    index = export_path('index-' + uuid.uuid4().hex)
     index.parent.mkdir(parents=True, exist_ok=True)
     try:
         run('read-tree', '--empty', index=index)
@@ -276,7 +298,7 @@ def prepare(message):
                'expected_remote': remote, 'tree': tree, 'manifest_sha256': digest,
                'files': [{'path': path, 'mode': item[0], 'blob': item[2]} for path, item in selected.items()]}
     validate_candidate(receipt, source)
-    path = host_target('.local/export/' + source + '.json')
+    path = export_path(source + '.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8', newline='\n')
     return path, receipt
@@ -299,13 +321,18 @@ def publish(path):
         raise RuntimeError('Public SHA verification failed; inspect before retrying')
     return 'PUBLISHED', receipt
 
-if __name__ == '__main__':
+def main(argv=None):
+    global SELECTED_REPO
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo', type=Path, help='Xray Git checkout containing the approved export policy')
     sub = parser.add_subparsers(dest='action', required=True)
     p = sub.add_parser('prepare'); p.add_argument('--message', required=True)
     for name in ['verify', 'publish']:
         p = sub.add_parser(name); p.add_argument('receipt', type=Path)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.repo is None and standalone(ROOT):
+        parser.error('Specify --repo <Xray checkout> when running from the standalone DevKit')
+    SELECTED_REPO = validate_source_checkout(args.repo, binary=git_executable()) if args.repo else None
     if args.action == 'prepare':
         path, receipt = prepare(args.message); state = 'PREPARED'
     elif args.action == 'publish':
@@ -313,5 +340,14 @@ if __name__ == '__main__':
     else:
         receipt = json.loads(args.receipt.read_text(encoding='utf-8'))
         validate_candidate(receipt, receipt['private_sha']); path = args.receipt; state = 'VERIFIED'
-    print(json.dumps({'status': state, 'private_sha': receipt['private_sha'], 'public_sha': receipt['public_sha'],
+    print(json.dumps({'status': state, 'repo': str(SELECTED_REPO or ROOT),
+                      'private_sha': receipt['private_sha'], 'public_sha': receipt['public_sha'],
                       'files': len(receipt['files']), 'receipt': str(path)}))
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+        print('PUBLIC_EXPORT_BLOCKED: ' + str(error), file=sys.stderr)
+        raise SystemExit(1)

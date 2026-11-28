@@ -11,10 +11,10 @@ of confidence is not an escalation. Missing files/access or an unrun test requir
 obtaining evidence, not a stronger model.
 
 The main coordinator automatically routes narrow lookup to Luna High, broader
-analysis/review to Sol 6.1 High, and a discriminator still unresolved after Sol
+analysis/review to Sol 6.2 High, and a discriminator still unresolved after Sol
 to the single Astra High adviser. Do not ask the user to choose a model. Preserve
 all existing evidence in the handoff. After a deep answer, ordinary implementation
-returns to Sol 6.1 High. Never repeat an unchanged Astra question.
+returns to Sol 6.2 High. Never repeat an unchanged Astra question.
 
 An advisory result may be complete even when its explicit conclusion is unknown;
 record that status honestly. Closing this advisory bead does not accept the

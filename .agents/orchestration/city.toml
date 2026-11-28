@@ -14,7 +14,7 @@ ready_delay_ms = 3000
 args_append = ["-c", "agents.enabled=false"]
 
 [providers.codex.option_defaults]
-model = "gpt-6.1-sol"
+model = "gpt-6.2-sol"
 effort = "high"
 permission_mode = "unrestricted"
 

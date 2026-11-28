@@ -1,11 +1,12 @@
 # Source accounting and guarded source export
 
-This guide covers the Git tools installed in a selected Xray source checkout.
-Run its commands from that source root after the owner supplies scope and
-baseline under [project scope](PROJECT_SCOPE.md). Accounting reads local Git
-objects; export preparation/publication has the separate network effects below.
-For DevKit distribution checks and packaging, use
-[maintenance](MAINTENANCE.md) from the root containing `devkit.py`.
+Run these commands from the DevKit directory and use `--repo` to select the Xray
+checkout. The owner supplies scope and baseline as described in
+[project scope](PROJECT_SCOPE.md). Accounting reads local Git objects. The
+optional filtered export follows the destination policy of the selected source
+repository. Use standard Git branch and pull request commands for ordinary public
+Xray contributions. For DevKit distribution checks and packaging, see
+[maintenance](MAINTENANCE.md).
 
 The tools ship without a downstream ownership catalog, adopted baseline, source
 receipt, public anchor or publication authority.
@@ -37,18 +38,20 @@ below are a template: replace the quoted SHA placeholder with the full adopted
 commit, and stage the generated snapshot before the index verification.
 
 ```powershell
+$xraySource = 'D:/Work/Xray-core'
 $adoptedUpstream = '<full-adopted-upstream-commit-SHA>'
-python .agents/scripts/source_size.py snapshot --source INDEX --upstream $adoptedUpstream --output .agents/metrics/source-size.json
-# Main stages .agents/metrics/source-size.json with the exact reviewed owned set.
-python .agents/scripts/source_size.py verify --source INDEX
+$snapshot = Join-Path $xraySource '.agents/metrics/source-size.json'
+python .agents/scripts/source_size.py snapshot --repo $xraySource --source INDEX --upstream $adoptedUpstream --output $snapshot
+# Stage the generated snapshot with the exact reviewed owned set.
+python .agents/scripts/source_size.py verify --repo $xraySource --source INDEX
 ```
 
 Inspect the exact index, including catalog and snapshot, before the authorized
 commit. After that commit, verify its HEAD separately:
 
 ```powershell
-python .agents/scripts/source_size.py verify --source HEAD
-python .agents/scripts/source_size.py history --limit 20
+python .agents/scripts/source_size.py verify --repo $xraySource --source HEAD
+python .agents/scripts/source_size.py history --repo $xraySource --limit 20
 ```
 
 For first initialization, the catalog must be staged before measuring INDEX;
@@ -60,7 +63,8 @@ Keep before/after comparison JSON outside scratch, for example in ignored
 `python .agents/scripts/source_size.py report --before .local/evidence/before.json --after .local/evidence/after.json`
 after both files exist. Create output parent directories before invoking the counter.
 
-`--repo` selects an explicit Git root. `--catalog` reads a supplied filesystem
+`--repo` selects the Git checkout. `--source` selects the revision or index within
+it. `--catalog` reads a supplied filesystem
 catalog instead of its selected-source blob; `verify --snapshot` similarly reads
 an alternate receipt. These are useful for explicit comparisons and fixtures,
 but they do not establish that HEAD/INDEX contains those files. Normal checkpoint
@@ -92,8 +96,8 @@ may set `semantic_map`; its default path is
 source-size verification alone does not check the map:
 
 ```powershell
-python .agents/scripts/ownership_map.py --source INDEX
-python .agents/scripts/ownership_map.py --source HEAD
+python .agents/scripts/ownership_map.py --repo $xraySource --source INDEX
+python .agents/scripts/ownership_map.py --repo $xraySource --source HEAD
 ```
 
 Use INDEX after staging the map and HEAD after the authorized commit. Each
@@ -131,7 +135,7 @@ an ordinary path makes preparation fail. The runtime exporter always protects
 way to publish the toolkit itself; use `devkit.py package` for that task.
 This is a path/history/identity guard, not a secret scanner: review allowed content.
 
-The user-owned `.agents/project.json` (or ignored workspace context) must set
+The selected source's user-owned `.agents/project.json` must set
 `public_push_mode` to `filtered-export-only`. There is no automatic publication
 permission. Worker checkouts are rejected before export preparation or publication,
 including when they inherit the tracked manifest and enabled project policy: either
@@ -143,28 +147,28 @@ public SHA to the explicit public ref. It does not push source HEAD or source
 history. A repository must be clean and committed before prepare/publish.
 
 ```powershell
-python .agents/scripts/public_export.py prepare --message "Reviewed public change"
+$export = python .agents/scripts/public_export.py --repo $xraySource prepare --message "Reviewed public change" | ConvertFrom-Json
 ```
 
 `prepare` prints a `receipt` path. Use that exact returned file for the separate
 verification, then publish only within the explicitly authorized task:
 
 ```powershell
-$exportReceipt = '.local/export/<full-source-SHA>.json'
-python .agents/scripts/public_export.py verify $exportReceipt
-python .agents/scripts/public_export.py publish $exportReceipt
+python .agents/scripts/public_export.py --repo $xraySource verify $export.receipt
+python .agents/scripts/public_export.py --repo $xraySource publish $export.receipt
 ```
 
-Replace the quoted receipt placeholder with the actual returned path. `verify`
-checks candidate/source identity and history locally; it neither publishes nor
-establishes a fresh remote observation. `publish` performs its own destination
+`verify` checks candidate/source identity and history locally. `publish`
+performs its own destination
 and remote checks. This exporter does not start or follow hosted CI. Use
 [xray-public-ci](../.agents/skills/xray-public-ci/SKILL.md) for the separately
 selected checks, expected jobs and exact-public-SHA results.
 
 `prepare` observes the configured public ref, checks the configured anchor ref
 for first publication, and may fetch a missing public parent. It builds a separate
-index and a public-only commit, leaving the source index and HEAD intact. Receipts
+index and a public-only commit, leaving the source index and HEAD intact. For
+standalone use, the DevKit stores scratch indexes and receipts under its own
+`.local/export/` directory. Receipts
 contain source/public identities, manifest digest, destination, expected remote,
 tree and per-file provenance. `publish` revalidates committed source and receipt,
 refuses remote movement, rejects URL rewrites, performs a non-force explicit SHA
@@ -174,17 +178,10 @@ no such publication is needed to install, initialize or test the toolkit.
 
 ## Remote evidence
 
-From the installed source root,
-`python .agents/scripts/remote_evidence.py --remote origin --ref refs/heads/main --output .local/evidence/new.json`
-performs a bounded exact-ref observation. A fresh successful query is `LIVE`; failures or
-malformed output are `UNAVAILABLE`, never local HEAD or a pinned substitute.
-`reuse(prior, source)` yields `REUSED` with the original observation timestamp
-and explicit evidence source. Receipts are create-only in ignored `.local/`;
-failed observations and historical receipts stay available for audit. Substitute
-the actual configured remote name and full branch ref. Add `--expected` with the
-full expected SHA when checking publication. This command contacts the network;
-it does not fetch or grant push authority. `reuse` is a Python function, not a CLI
-subcommand.
+Use `git -C $xraySource ls-remote --heads origin refs/heads/main` for a fresh
+observation of a configured remote branch. Check the exact ref and expected
+commit in the output. Record when and where you saw it. If the remote does not
+respond, retain any previous observation with its original time.
 
 ## Offline validation
 

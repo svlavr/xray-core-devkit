@@ -1,4 +1,4 @@
-"""MCP launch/provenance guard for the checkout containing this script."""
+"""MCP launcher and provenance guard for an explicitly selected Xray checkout."""
 import argparse
 import json
 import os
@@ -12,9 +12,10 @@ import copy
 import uuid
 from collections import deque
 from mcp_backend import Backend, PersistentBackend
-from resource_guard import Relay, MCPOutput, cached_control, complete_catalogue, backend_work, IDLE_SECONDS, CancelledError
+from resource_guard import Relay, MCPOutput, cached_control, complete_catalogue, backend_work, IDLE_SECONDS, CancelledError, TRANSIENT
 
-from xray_analysis import ROOT, TOOLS, build_env, cache_root, graph_status, node_executable, source_state, refresh_graph, remaining, graph_key, GRAPH_PREPARE_SECONDS, GRAPH_PREPARE_MAX_SECONDS
+import xray_analysis as analysis
+from xray_analysis import ROOT, build_env, cache_root, graph_status, node_executable, source_state, refresh_graph, remaining, graph_key, GRAPH_PREPARE_SECONDS, GRAPH_PREPARE_MAX_SECONDS
 
 # Leave headroom under the configured 60s client startup limit. The watchdog
 # also bounds blocking filesystem calls and nested gopls adapter startup.
@@ -239,11 +240,21 @@ def graph_backend(key, deadline=None, cancelled=None):
     registry, index = key
     current_env = env.copy()
     current_env.update(GITNEXUS_HOME=registry, GITNEXUS_STORAGE_PATH=index)
-    return Backend(command, ROOT, current_env, sys.stderr, notify=emit, deadline=deadline, cancelled=cancelled)
+    return Backend(command, ROOT, current_env, sys.stderr, notify=emit, deadline=deadline,
+                   cancelled=cancelled, transient=analysis.graph_transient())
 
 
 def graph_request(message, manifest, deadline=None, cancelled=None):
     """Reuse the backend until the immutable index generation changes."""
+    if message.get('method') == 'tools/call':
+        params = message.get('params', {})
+        arguments = params.get('arguments', {})
+        if 'repo' in arguments:
+            # The frontend has validated the selected checkout. The backend
+            # serves its archived snapshot in a dedicated registry.
+            message = {**message, 'params': {**params, 'arguments': {
+                key: value for key, value in arguments.items() if key != 'repo'
+            }}}
     result = graph_session.call((manifest["registry_home"], manifest["index"]), message, deadline=deadline, cancelled=cancelled)
     after = graph_status(deadline=deadline, cancelled=cancelled)
     if after["status"] != "CURRENT" or after["manifest"]["index"] != manifest["index"]:
@@ -254,12 +265,32 @@ def graph_request(message, manifest, deadline=None, cancelled=None):
     if deadline is not None:remaining(deadline,'graph response validation',cancelled=cancelled)
     return result
 
+
+def graph_scope_error(arguments):
+    if arguments.get('branch') or arguments.get('service'):
+        return 'This Xray graph serves its checked-out commit. Select a different source in the launcher.'
+    requested = arguments.get('repo')
+    if requested in (None, ''):
+        return None
+    if isinstance(requested, str):
+        if requested.casefold() in ('source', ROOT.name.casefold()):
+            return None
+        path = Path(requested)
+        if path.is_absolute() and path.resolve() == ROOT:
+            return None
+    return 'Requested graph repository is outside this checkout: ' + str(ROOT)
+
+
 def handle_request(message, deadline, cancelled):
     """Only the one operation worker may access the generation-owned backend."""
     global catalogue
     method = message.get('method')
     try:
         remaining(deadline,'request admission',cancelled=cancelled)
+        if method == 'tools/call':
+            error = graph_scope_error(message.get('params', {}).get('arguments', {}))
+            if error:
+                return {'jsonrpc': '2.0', 'id': message.get('id'), 'error': {'code': -32602, 'message': error}}
         control = graph_control(message, deadline, cancelled) if method == 'tools/call' else None
         if control is not None:return control
         if method == 'tools/call' and message.get('params', {}).get('name') == 'list_repos':
@@ -390,7 +421,7 @@ def serve_graph():
 
 
 def main(argv=None):
-    global args, env, command, output, graph_session, startup_deadline, startup_complete, preparation, tickets
+    global ROOT, args, env, command, output, graph_session, startup_deadline, startup_complete, preparation, tickets
     startup_deadline = time.monotonic()+STARTUP_SECONDS
     startup_complete = threading.Event()
     def startup_watchdog():
@@ -401,26 +432,27 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('backend',choices=('gopls','gitnexus'))
     parser.add_argument('--profile',choices=('windows','android','linux'),default='windows')
-    parser.add_argument('--repo',type=Path,default=ROOT,help='Assert the installed checkout root')
+    analysis.source_options(parser)
     parser.add_argument('--identity',action='store_true',help='Read checkout/profile identity without starting a backend')
     parser.add_argument("--graph-prepare-seconds", type=int, default=GRAPH_PREPARE_SECONDS)
     args = parser.parse_args(argv)
     if not 1 <= args.graph_prepare_seconds <= GRAPH_PREPARE_MAX_SECONDS:
         parser.error("--graph-prepare-seconds must be between 1 and " + str(GRAPH_PREPARE_MAX_SECONDS))
-    if args.repo.resolve() != ROOT.resolve():
-        parser.error('--repo must match this installed checkout')
+    ROOT = analysis.select_checkout(args, parser)
+    tools = analysis.TOOLS
     initial_state = source_state(deadline=startup_deadline)
     if args.identity:
         startup_complete.set()
-        print(json.dumps({'source':initial_state,'profile':args.profile,'backend':args.backend,'tools':str(TOOLS)},indent=2))
+        print(json.dumps({'source':initial_state,'profile':args.profile,'backend':args.backend,'tools':str(tools)},indent=2))
         return
     env = os.environ.copy()
     sys.stdin.reconfigure(encoding='utf-8')
     sys.stdout.reconfigure(encoding='utf-8',line_buffering=True)
     if args.backend == 'gopls':
         env = build_env(args.profile)
-        binary = TOOLS/'bin'/('gopls.exe' if os.name == 'nt' else 'gopls')
-        command = [sys.executable,str(ROOT/'.agents/scripts/go_mcp.py'),'--binary',str(binary),'--root',str(ROOT)]
+        binary = tools / 'bin' / ('gopls.exe' if os.name == 'nt' else 'gopls')
+        command = [sys.executable, str(analysis.SCRIPTS / 'go_mcp.py'), '--binary', str(binary),
+                   '--root', str(ROOT), '--transient', str(TRANSIENT)]
         Relay(command,ROOT,env,transform=decorate).serve()
         return
     state = graph_status(deadline=startup_deadline)
@@ -428,7 +460,7 @@ def main(argv=None):
     env.update(GITNEXUS_HOME=manifest.get('registry_home',str(cache_root()/'empty-registry')),
                GITNEXUS_STORAGE_PATH=manifest.get('index',str(cache_root()/'missing-index')),
                GITNEXUS_MCP_READ_ONLY='1',SCARF_ANALYTICS='false')
-    command = [node_executable(),str(TOOLS/'gitnexus/node_modules/gitnexus/dist/cli/index.js'),'mcp']
+    command = [node_executable(),str(tools/'gitnexus/node_modules/gitnexus/dist/cli/index.js'),'mcp']
     output = MCPOutput()
     preparation = GraphPreparation()
     tickets = {}

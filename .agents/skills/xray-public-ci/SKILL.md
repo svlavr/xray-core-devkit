@@ -11,9 +11,12 @@ committed SHA, public destination/ref, allowlist, ancestry policy and expected C
 jobs. Missing configuration or authority stops export; never infer them from
 this toolkit's origin or use a private project's old manifest.
 
-Use `.agents/scripts/public_export.py` to prepare, verify and, only when explicitly
-authorized, publish the committed allowlist. Inspect its current CLI/manifest
-schema. Require exact source/public file and blob correspondence and official or
+Use `python .agents/scripts/public_export.py --repo D:/Work/Xray prepare --message
+"<public commit message>"` from the DevKit directory. Use the same
+`--repo` before `verify <receipt>` and, when authorized, `publish <receipt>`.
+This optional workflow reads the selected repository's owner-reviewed
+`.agents/project.json` and committed export manifest. Ordinary upstream PRs use
+the standard Git workflow on their selected source checkout. Require exact source/public file and blob correspondence and official or
 public-only ancestry; exclude private instructions/development documents, host
 state, credentials, raw evidence and private history. The runtime exporter always
 protects toolkit, process and host directories, including `.agents`, `.codex` and

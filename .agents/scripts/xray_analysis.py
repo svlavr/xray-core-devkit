@@ -13,10 +13,13 @@ import threading
 import uuid
 import time
 import zipfile
-from resource_guard import run as guarded_run, check_cancelled, wait_custody
+from resource_guard import run as guarded_run, TRANSIENT, check_cancelled, wait_custody
 
-from local_environment import ROOT, host, git
-TOOLS = Path(host()["analysis_tools"])
+from local_environment import ROOT as TOOLING_ROOT, host
+from source_checkout import checkout_git, git_command, git_environment, validate_source_checkout
+
+ROOT = TOOLING_ROOT
+TOOLS = Path(host()["analysis_tools"]) if (TOOLING_ROOT / ".local/workspace/context.json").is_file() else None
 SCRIPTS = Path(__file__).resolve().parent
 SOURCE_PATHS = ("app", "common", "core", "features", "infra", "main", "measurement", "proxy", "testing", "transport", "go.mod", "go.sum")
 WORKSPACE_PATHS = ("go.work", "go.work.sum")
@@ -29,6 +32,50 @@ GRAPH_FLAGS = ("--skip-git", "--index-only", "--force", "--workers", "1")
 GRAPH_EXCLUSIONS = (".local", ".agents", ".codex", "untracked files")
 _analyzer_cache = None
 _analyzer_lock = threading.Lock()
+
+
+def select_checkout(args, parser):
+    """Resolve the explicit source and keep tools and scratch in the DevKit."""
+    global ROOT, TOOLS
+    try:
+        configured = host()
+        tools = Path(configured["analysis_tools"])
+        if args.repo is not None and args.repo.resolve() != TOOLING_ROOT:
+            parser.error("--repo asserts the installed checkout; use --root to select another checkout")
+        if args.root is None:
+            if not (TOOLING_ROOT / "go.mod").is_file():
+                parser.error("--root is required when using this standalone DevKit")
+            cwd = Path.cwd()
+            for directory in (cwd, *cwd.parents):
+                if (directory / ".git").exists():
+                    if directory.resolve() != TOOLING_ROOT and (directory / "go.mod").is_file():
+                        parser.error("Working in another Go checkout; specify --root for the intended Xray checkout")
+                    break
+        ROOT = validate_source_checkout(args.root or TOOLING_ROOT, binary=configured["git_executable"])
+        TOOLS = tools
+    except FileNotFoundError as error:
+        if not (TOOLING_ROOT / ".local/workspace/context.json").is_file():
+            parser.error("Run workspace.py setup in the DevKit before analysis")
+        parser.error(str(error))
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as error:
+        parser.error(str(error))
+    return ROOT
+
+
+def source_options(parser):
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--root", type=Path, help="Select the top level of the Xray source checkout")
+    target.add_argument("--repo", type=Path, help="Assert the installed Xray checkout (legacy option)")
+
+
+def graph_transient() -> Path:
+    # LadybugDB's Windows CSV importer needs an ASCII path. GitNexus uses
+    # the process temp directory for temporary junctions and CSV staging.
+    if os.name != 'nt' or TOOLS is None:
+        return TRANSIENT
+    paths = (TRANSIENT, TOOLS / 'graph-temp')
+    return min((path for path in paths if str(path).isascii()), key=lambda path: len(str(path)),
+               default=TRANSIENT)
 
 
 def graph_identity(deadline=None, cancelled=None) -> dict:
@@ -109,7 +156,12 @@ def _build_graph(before, identity, base, deadline, cancelled, report):
     snapshot = run / "source"
     snapshot.mkdir()
     archive = run / "source.zip"
-    guarded_run([host()["git_executable"], "archive", "--format=zip", "--output=" + str(archive), before["head"], *committed_source_paths(before["head"], deadline=deadline, cancelled=cancelled)], cwd=ROOT, stdin=subprocess.DEVNULL, check=True, timeout=remaining(deadline,'source archive',20,cancelled=cancelled), cancelled=cancelled, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    roots = committed_source_paths(before["head"], deadline=deadline, cancelled=cancelled)
+    guarded_run(git_command("archive", "--format=zip", "--output=" + str(archive),
+                           before["head"], *roots, checkout=ROOT, binary=host()["git_executable"]),
+                cwd=ROOT, env=git_environment(), stdin=subprocess.DEVNULL, check=True,
+                timeout=remaining(deadline,'source archive',20,cancelled=cancelled),
+                cancelled=cancelled, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     with zipfile.ZipFile(archive) as handle:
         for entry in handle.infolist():
             remaining(deadline,'archive validation',cancelled=cancelled)
@@ -141,13 +193,20 @@ def _build_graph(before, identity, base, deadline, cancelled, report):
     try:
         with (run / 'analyze.log').open('w', encoding='utf-8') as log:
             try:
-                result = guarded_run([node_executable(), str(cli), 'analyze', str(snapshot), *GRAPH_FLAGS], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, timeout=remaining(deadline,'analyzer',cancelled=cancelled), cancelled=cancelled, custody_path=base / 'graph-custody.json')
+                result = guarded_run([node_executable(), str(cli), 'analyze', str(snapshot), *GRAPH_FLAGS],
+                    cwd=ROOT, env=env, transient=graph_transient(), stdin=subprocess.DEVNULL,
+                    stdout=log, stderr=subprocess.STDOUT,
+                    timeout=remaining(deadline,'analyzer',cancelled=cancelled),
+                    cancelled=cancelled, custody_path=base / 'graph-custody.json')
             finally:
                 wait_custody(base / 'graph-custody.json', timeout=15)
     finally:
         stopped.set()
         ticker.join()
     report('validating', **activity())
+    if result.returncode and os.name == 'nt' and 'Cannot open file' in activity()['output']:
+        raise RuntimeError('GitNexus could not open a native graph file. Use a shorter ASCII tools directory '
+                           'with workspace.py setup and retry graph preparation. See ' + str(run / 'analyze.log'))
     if result.returncode or source_state(deadline=deadline, **options) != before or graph_identity(deadline=deadline, cancelled=cancelled) != identity:
         raise RuntimeError("Graph failed or source changed; the previous manifest is preserved. See " + str(run / "analyze.log"))
     if not graph_storage_valid({'index': str(index), 'registry_home': str(home), 'snapshot': str(snapshot)}, base.resolve()):
@@ -166,8 +225,6 @@ def _build_graph(before, identity, base, deadline, cancelled, report):
 
 def source_state(deadline=None, cancelled=None) -> dict:
     check_cancelled(cancelled)
-    if not (ROOT / ".local/workspace/context.json").is_file():
-        raise RuntimeError("Run workspace setup for the selected checkout before analysis")
     digest = hashlib.sha256()
     workspace_files = [name for name in WORKSPACE_PATHS if (ROOT / name).exists()]
     for name in workspace_files:
@@ -193,9 +250,10 @@ def source_state(deadline=None, cancelled=None) -> dict:
                     uncovered.append(relative.as_posix())
     def read_git(stage, *args):
         timeout=remaining(deadline,stage,20,cancelled=cancelled) if deadline is not None else 20
-        if cancelled is None:return git(*args,timeout=timeout)
-        return guarded_run([host()['git_executable'],'--no-pager','-c','core.fsmonitor=false',
-            '-c','core.hooksPath=NUL','-C',str(ROOT),*args],stdin=subprocess.DEVNULL,
+        binary = host()['git_executable']
+        if cancelled is None:
+            return checkout_git(*args, checkout=ROOT, binary=binary, timeout=timeout)
+        return guarded_run(git_command(*args, checkout=ROOT, binary=binary), stdin=subprocess.DEVNULL, env=git_environment(),
             capture_output=True,check=True,text=True,encoding='utf-8',timeout=timeout,
             cancelled=cancelled,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)).stdout.strip()
     head=read_git('source HEAD',"rev-parse", "HEAD")
@@ -208,7 +266,7 @@ def source_state(deadline=None, cancelled=None) -> dict:
 
 
 def cache_root() -> Path:
-    key = hashlib.sha256(str(ROOT).casefold().encode()).hexdigest()[:16]
+    key = hashlib.sha256(os.path.normcase(str(ROOT)).encode()).hexdigest()[:16]
     return TOOLS / "cache" / "checkouts" / key
 
 
@@ -318,8 +376,9 @@ def refresh_graph(deadline=None, cancelled=None, force=False, progress=None) -> 
 def committed_source_paths(head, deadline=None, cancelled=None) -> tuple[str, ...]:
     """Select only covered roots present in the exact committed snapshot."""
     timeout = remaining(deadline, 'source archive roots', 20, cancelled=cancelled) if deadline is not None else 20
-    result = guarded_run([host()['git_executable'], 'ls-tree', '-z', '--name-only', head, '--', *SOURCE_PATHS],
-        cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True, check=True, text=True, encoding='utf-8',
+    result = guarded_run(git_command('ls-tree', '-z', '--name-only', head, '--', *SOURCE_PATHS,
+                                    checkout=ROOT, binary=host()['git_executable']),
+        cwd=ROOT, env=git_environment(), stdin=subprocess.DEVNULL, capture_output=True, check=True, text=True, encoding='utf-8',
         timeout=timeout, cancelled=cancelled, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     tracked = set(result.stdout.split('\0'))
     selected = tuple(path for path in SOURCE_PATHS if path in tracked)
@@ -392,13 +451,12 @@ def main() -> int:
     parser.add_argument("--package")
     parser.add_argument("--file")
     parser.add_argument("--symbol")
-    parser.add_argument("--repo", type=Path, default=ROOT, help="Assert the installed checkout root")
+    source_options(parser)
     parser.add_argument("--out", type=Path, help="Fresh symbol inspection output directory")
     parser.add_argument("--force", action="store_true", help="Deliberately rebuild even a current graph")
     parser.add_argument("--prepare-seconds", type=int, default=GRAPH_PREPARE_SECONDS)
     args = parser.parse_args()
-    if args.repo.resolve() != ROOT.resolve():
-        parser.error("--repo must match this installed checkout; install the toolkit in the requested checkout")
+    select_checkout(args, parser)
     if args.mode == "status":
         print(json.dumps({"source": source_state(), "tools": str(TOOLS), "cache": str(cache_root()), "profile": {"GOOS": PROFILES[args.profile][0], "GOARCH": PROFILES[args.profile][1], "CGO_ENABLED": "0", "tags": args.tags}}, indent=2))
     elif args.mode == "graph-status":

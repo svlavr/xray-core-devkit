@@ -527,7 +527,10 @@ for line in sys.stdin:
         replacement=guard.ManagedProcess([sys.executable,'-c',replacement_script],
             transient=self.base,custody_path=claim,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         self.addCleanup(lambda:guard.stop(replacement))
-        self.wait_for(lambda:guard.custody_read(claim)['state']=='ACTIVE')
+        def replacement_active():
+            with guard.custody_admission(claim):
+                return guard.custody_read(claim)['state'] == 'ACTIVE'
+        self.wait_for(replacement_active)
         gate.touch()
         replacement_done.touch()
         replacement.wait(timeout=4)

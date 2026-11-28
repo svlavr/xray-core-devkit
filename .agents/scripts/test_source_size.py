@@ -1,6 +1,7 @@
 """Real-Git checks for the source-size receipt; fixtures never touch primary Git."""
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -29,6 +30,7 @@ class SourceSizeTests(unittest.TestCase):
             'dns': {'prefixes': ['dns/'], 'paths': []}}, 'shared_fork_paths': []}
         self.write('dns/native.go', b'one\ntwo\nthree\n')
         self.write('common/native.go', b'original\n')
+        self.write('go.mod', b'module github.com/xtls/xray-core\n')
         self.write('.gitattributes', b'*.go -diff\n')
         self.commit('upstream')
         self.upstream = self.repo.commit('HEAD')
@@ -52,6 +54,18 @@ class SourceSizeTests(unittest.TestCase):
 
     def save_receipt(self, snap):
         self.write('.agents/metrics/source-size.json', json.dumps(snap).encode())
+
+    def test_scoped_cli_uses_the_selected_index(self):
+        self.write('dns/native.go', b'one\ntwo\nthree\nfour\n')
+        self.repo.git('add', 'dns/native.go')
+        script = Path(__file__).with_name('source_size.py')
+        result = subprocess.run([sys.executable, '-B', str(script), 'snapshot',
+                                 '--repo', str(self.root), '--source', 'INDEX',
+                                 '--upstream', self.upstream], cwd=script.parent,
+                                capture_output=True, text=True, timeout=25, check=True)
+        snapshot = json.loads(result.stdout)
+        self.assertEqual(snapshot, self.measure())
+        self.assertEqual(self.rows(snapshot)['dns/native.go']['added'], 1)
 
     def test_absent_catalog_is_uninitialized_and_partial_catalog_blocks(self):
         self.assertEqual(startup_check(self.repo)['status'], 'UNINITIALIZED')

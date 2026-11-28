@@ -46,5 +46,5 @@ select on stable observations rather than spreading a noisy single-run winner.
 Requirements are testable assumptions. Explain material evidence-based revisions
 and resolve genuinely human product/authority choices; never silently omit an
 agreed outcome. Main retains the selected parent model and integration/Git
-authority. Advisory roles use Sol 6.1 high; role count and capacity 23 impose no
+authority. Advisory roles use Sol 6.2 high; role count and capacity 23 impose no
 fixed team size, round count or quota. Workers do not dispatch nested agents.

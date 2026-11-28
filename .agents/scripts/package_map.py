@@ -8,7 +8,8 @@ from pathlib import Path
 import subprocess
 import time
 
-from resource_guard import run
+from resource_guard import TRANSIENT, run
+from source_checkout import git_command, git_environment
 
 
 def source_fingerprint(repo):
@@ -36,11 +37,9 @@ def build_environment(platform, tags=""):
 def git(repo, *args):
     # No shared host Python helper is needed; configured binaries are optional
     # for direct standalone invocation and otherwise resolved from PATH.
-    binary = os.environ.get("XRAY_ANALYSIS_GIT", "git")
-    return run([binary, "--no-pager", "-c", "core.fsmonitor=false", "-c",
-                "core.hooksPath=" + os.devnull, "-C", str(repo), *args],
-               transient=repo / ".local/host/transient", capture_output=True,
-               text=True, encoding="utf-8", check=True, timeout=20).stdout.strip()
+    return run(git_command(*args, checkout=repo, binary=os.environ.get("XRAY_ANALYSIS_GIT")),
+               env=git_environment(), transient=TRANSIENT, capture_output=True, text=True,
+               encoding="utf-8", check=True, timeout=20).stdout.strip()
 
 
 def parse_packages(text):
@@ -116,7 +115,7 @@ def main(argv=None):
     for platform in args.platforms:
         started = time.perf_counter()
         proc = run([os.environ.get("XRAY_ANALYSIS_GO", "go"), "list", "-mod=readonly", "-test", "-json", "./..."],
-            cwd=repo, env=build_environment(platform, args.tags), transient=repo / ".local/host/transient",
+            cwd=repo, env=build_environment(platform, args.tags), transient=TRANSIENT,
             capture_output=True, text=True, encoding="utf-8", check=True, timeout=180)
         packages = parse_packages(proc.stdout)
         build = {"platform": platform, "cgo_enabled": False, "packages": packages,

@@ -6,17 +6,18 @@ start an implementation, fetch, build matrix, graph refresh or source export.
 
 ## Start and map ownership
 
-For DevKit repository maintenance, use the checks in
-[maintenance](MAINTENANCE.md) from the root containing `devkit.py`. The source
-startup below requires a separately selected installed Xray checkout. The two
-roots have independent files, revisions and acceptance.
+For toolkit maintenance use the DevKit directory containing devkit.py.
+For source work, bind the chosen Xray checkout. From the configured toolkit:
 
-Read the source checkout's `AGENTS.md` and any applicable `AGENTS.override.md`,
-`.agents/CODEX_PACK.md`, its accepted task/contract and ignored host context. Run
-`python .agents/scripts/check_core.py` from that source root after
-[workspace setup](CONFIGURATION.md). Report root,
-branch/HEAD, adopted official baseline, remotes, publication restrictions and
-dirty paths. Toolkit-only setup does not establish source/runtime readiness.
+```powershell
+python -B .agents/scripts/session.py --source $target --source-info
+```
+
+Report the selected source root, branch, exact commit, comparison base and
+local changes that affect the task. Read its applicable source instructions.
+Use the same root for reads, patches, Git operations and tests. Verify the
+actual Go workspace before using its references. Keep the toolkit revision
+separate in the evidence. [Installation](INSTALLATION.md) · [Configuration](CONFIGURATION.md)
 
 An external worker verifies its owner-generated `.local/workspace/worker.json`,
 root, exact base, local queue and actual Go workspace. It does not apply an
@@ -124,8 +125,8 @@ omitted or renamed optional to close a task.
 These responsibilities reuse existing native dispatch and Gas City/Beads.
 Advisory external packets use `kind=review` and name the competency in their
 body; experiment execution uses `kind=implement` with explicit experimenter
-mode. Ordinary roles remain Sol 6.1 high, narrow exploration Luna high and one
-evidenced unresolved discriminator Astra high. Main's model, capacity 23,
+mode. Ordinary roles remain Sol 6.2 high, narrow exploration Luna high and one
+evidenced unresolved discriminator Astra 6.2 high. Main's model, capacity 23,
 observed limits, no nesting, actual parent permissions and explicit Git authority
 remain unchanged. No fixed roster, idea/finding quota, forced novelty, evolution
 framework, scheduler or grading service is introduced. See the focused public
@@ -262,7 +263,7 @@ make a source accounting gate appear satisfied.
 
 Use one executor per validation command; reuse matching exact-source receipts.
 Rerun after relevant changes, new failures or unresolved concerns. Run host
-commands through the [resource guard](ANALYSIS.md#managed-resources-and-limits),
+commands through the [resource guard](ANALYSIS.md#validate-and-retain-evidence),
 keep durable evidence outside scratch and
 serialize cache-heavy work. Select focused tests from affected behavior; race
 shared state, and measure before/after for quantitative performance claims.

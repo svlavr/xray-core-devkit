@@ -32,13 +32,15 @@ first check the selected file/symbol, build configuration and index freshness.
 
 Use a fresh output directory; omitting --out creates one automatically.
 
-Tools live outside the checkout at the installed host context's analysis-tools root.
-The project launcher resolves its own checkout. Run from that repository root;
-do not use another worktree's cached MCP cwd or graph.
+Use the configured analysis-tools directory and explicitly select the source
+checkout. Use a qualified symbol such as `Dispatcher.Dispatch` for an interface
+method. Verify the reported root and revision, filesystem paths, and any dirty
+overlay before relying on the result. An MCP response with `error` or
+`result.isError` is a failed lookup even when transport exits zero.
 
 ```powershell
-python .agents/scripts/xray_analysis.py symbol --file transport/link.go --symbol Link --profile windows
-python .agents/scripts/xray_analysis.py packages --package github.com/xtls/xray-core/transport --profile android
+python .agents/scripts/xray_analysis.py symbol --root D:/Work/Xray-pr --file features/routing/dispatcher.go --symbol Dispatcher.Dispatch --profile windows
+python .agents/scripts/xray_analysis.py packages --root D:/Work/Xray-pr --package github.com/xtls/xray-core/transport --profile android
 ```
 
 The helper produces `inspection.json`, semantic reference locations, raw MCP
@@ -110,10 +112,10 @@ source review. Even an intersection of platform reports is not deletion proof.
 
 ## Freshness and result contract
 
-Graph snapshots are supplementary. Project caches are keyed by canonical checkout;
-their manifest records HEAD, a source fingerprint, excluded paths and coverage.
-Run `python .agents/scripts/xray_analysis.py graph-status` when graph evidence is
-needed. A cold semantic MCP call starts or joins an owned preparation and returns
+Graph snapshots are supplementary. Each cache is keyed by the selected source
+checkout. Its manifest records HEAD, a source fingerprint, excluded paths and coverage.
+If GitNexus was configured, use `python .agents/scripts/xray_analysis.py
+graph-status --root D:/Work/Xray-pr` when the task needs graph evidence. A cold semantic MCP call starts or joins an owned preparation and returns
 `PREPARING` with a ticket retaining its exact original tool and arguments. Call
 `graph_wait(ticket=..., timeout_seconds=30)` repeatedly until it returns the actual
 original query result or a concrete failure. Pending preparation is not a semantic
@@ -137,9 +139,9 @@ No startup refresh is performed.
 
 CLI preparation streams phase/elapsed updates to stderr and analyzer output to the
 reported log while it runs: `python .agents/scripts/xray_analysis.py graph-refresh
---prepare-seconds 900`. A failed source/analyzer identity is latched to prevent
+--root D:/Work/Xray-pr --prepare-seconds 900`. A failed source/analyzer identity is latched to prevent
 identical automatic cold retries. Inspect its failure/log, then deliberately use
-`graph_prepare(force=true)` or CLI `graph-refresh --force` after correcting the
+`graph_prepare(force=true)` or CLI `graph-refresh --root D:/Work/Xray-pr --force` after correcting the
 cause. Force rebuilds a current index too; concurrent callers coalesce at the
 same lease. The previous immutable manifest remains intact if a new build fails.
 Manifests bind export policy/schema, installed GitNexus version/build, lockfile,

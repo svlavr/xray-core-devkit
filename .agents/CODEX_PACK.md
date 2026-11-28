@@ -13,12 +13,16 @@ private modules or stage authority. Main retains the human-selected model and
 owns integration, validation and any authorized Git operation. Read the selected
 root's `AGENTS.md` and applicable override before editing; preserve dirty overlap.
 
-For toolkit maintenance, the root containing `devkit.py` is the task root. Use
-`devkit.py verify`, `audit.py` and `workspace.py validate`; source setup/startup
-requires an independently selected Xray source checkout. Installed source work
-reads its accepted contract and ignored host context, then uses
-`xray-core-start`. Startup reports facts and never starts a fetch, index, build,
-implementation or publication. See `docs/PROJECT_SCOPE.md` for scope inputs.
+Keep the DevKit root and the source checkout explicit. For toolkit maintenance
+use the root containing `devkit.py` and run distribution and catalog checks.
+For source work select an Xray checkout using `session.py --source <checkout>
+--source-info` and follow `xray-core-start`. When authorized, create a worktree
+with `source_worktree.py --repo <repository> --start <ref-or-sha> --expect <sha>`
+and the desired target and branch. A public PR starts from the verified public
+repository and revision selected for the task. Use that source tree for reads,
+edits, Git inspection, tests and MCP. The coordinator passes the source root,
+revision, and read/write scope to agents. See `docs/PROJECT_SCOPE.md` for scope
+inputs.
 
 Use one writer per checkout. Assign exact disjoint write sets or isolated
 worktrees. Native children neither mutate Git nor spawn children. An external
@@ -37,7 +41,7 @@ public queries only; Repomix path scope is not disclosure clearance.
 
 Internal analysis summaries, tasks/messages, tool queries, reports, handoffs,
 queue comments, documentation and commit metadata use English. Only main's
-direct human-chat replies use Russian. Preserve literal evidence/localization.
+direct human-chat replies use the user’s requested language. Preserve literal evidence and localization.
 This is prompt policy, not evidence of unobservable reasoning.
 
 ## Select work and evidence
@@ -48,15 +52,15 @@ lanes before detailed analysis. Explain coupled/deferred work; capacity 23 is
 a bound, not a quota. Use `xray-orchestration` for lane selection and verified
 external inputs. Never duplicate jobs or discard active jobs/uncollected results.
 
-Use `session.py --list-roles` to select from the actual nineteen maintained role
-descriptions. All eighteen skills remain available under `.agents/skills`.
+Use `session.py --list-roles` to select from the actual 21 maintained role
+descriptions. All 23 skills remain available under `.agents/skills`.
 Pass the selected `role` to the real execution route. Native custom-type
 admission and CLI profile execution are different evidence; when native
-admission is unavailable, use `session.py --role <name> --exec ...` or the bound
+admission is unavailable, use `session.py --source <checkout> --role <name> --exec ...` or the bound
 external route within existing authority. No repeated routine approval or new
 chat is needed. Extra source-owned roles/skills remain owner-managed.
 
-Models: `mu_explorer` is Luna high; ordinary role defaults are Sol 6.1 high.
+Models: `mu_explorer` is Luna high; ordinary role defaults are Sol 6.2 high.
 Main automatically selects a matching bounded Terra high `task.preset` before
 the first launch; read `docs/MODEL_ROUTING.md` and the exact preset scope in
 `.agents/orchestration/model-presets.json`. Broader work retains Sol initially.
@@ -68,7 +72,7 @@ Preserve the parent model and explicitly bind routed model/effort/profile/skills
 before model entry. Pools are execution targets, not specialist identities.
 Only `mu_explorer` disables apps, plugins and memories for its narrow source
 lookup. Shell and dedicated source MCP remain inherited within parent access.
-The other eighteen profiles retain their configured research connectors; route
+The other 20 profiles retain their configured research connectors; route
 a broader external question to the appropriate maintained role.
 
 Choose the least machinery that delivers the full justified behavior through
@@ -83,6 +87,20 @@ owned scratch. Reuse exact matching evidence; repeat after relevant changes or
 new failures. Report only executed gates, including actual failures/skips.
 Separate source/host, artifact/ABI, device, network, performance and release.
 Tool configuration, invocation and confirmed results are distinct claims.
+
+## Upstream decisions, authoring and review
+
+Use `xray-upstream-pr` when the task is about a public PR or contribution.
+Consult `xray-upstream-direction` when a substantive runtime, architecture,
+config or peer change depends on upstream intent. Revisit it if new evidence
+changes the affected boundary. Use `xray-upstream-authoring` to connect
+the selected mechanism to its actual caller and a distinguishing check.
+
+Assign an RPRX- or Fangliding-informed reviewer when an independently scoped
+decision needs that perspective. Public examples and attributed maintainer
+comments inform current decisions. The authorized task, actual source and
+functional review determine the verdict. Preserve the evidence, counterexample
+and unresolved consequences when a reviewer raises them.
 
 ## Task-selected references
 

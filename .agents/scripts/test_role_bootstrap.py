@@ -6,7 +6,6 @@ from pathlib import Path
 import subprocess
 import shutil
 import sys
-import shutil
 import tempfile
 import tomllib
 import unittest
@@ -82,7 +81,7 @@ class LaunchTests(unittest.TestCase):
         for name in ('role_bootstrap.py','role_profiles.py','resource_guard.py','worker_context.py','go_mcp.py','language_policy.py','runtime_hooks.py'):
             files['.agents/scripts/'+name]=Path(__file__).with_name(name).read_bytes()
         for role,label in [('mu_innovator','INNOVATOR TEST COMPETENCY'),('mu_security_reviewer','SECURITY TEST COMPETENCY')]:
-            files['.codex/agents/'+role+'.toml']=(f'name = "{role}"\ndescription = "fixture"\nmodel = "gpt-6.1-sol"\n'
+            files['.codex/agents/'+role+'.toml']=(f'name = "{role}"\ndescription = "fixture"\nmodel = "gpt-6.2-sol"\n'
                 'model_reasoning_effort = "high"\nsandbox_mode = "read-only"\n'
                 f'developer_instructions = "{label}. Read .agents/CODEX_PACK.md and .agents/skills/xray-test/SKILL.md"\n'
                 '[agents]\nenabled = false\n').encode()
@@ -163,7 +162,7 @@ class LaunchTests(unittest.TestCase):
                 self.assertIn(label,settings['developer_instructions']);self.assertNotIn(other,settings['developer_instructions'])
                 self.assertNotIn('stale',settings['developer_instructions'])
                 self.assertIn('never send private source',settings['developer_instructions'])
-                self.assertEqual(settings['model'],'"gpt-6.1-sol"');self.assertEqual(settings['agents.enabled'],'false')
+                self.assertEqual(settings['model'],'"gpt-6.2-sol"');self.assertEqual(settings['agents.enabled'],'false')
                 self.assertIn('resume',command);self.assertEqual(command[-2:],['resume','session-key'])
                 self.assertNotIn('sandbox_mode',settings);self.assertNotIn('approval_policy',settings)
                 explicit='\n'.join(command[index+1] for index,item in enumerate(command) if item=='-c')
@@ -251,7 +250,7 @@ class LaunchTests(unittest.TestCase):
     def test_all_real_catalog_profiles_have_readable_bounded_tooling_inputs(self):
         for profile in role_profiles.list_profiles(batch.ROOT):
             task={'kind':'review','role':profile['role']}
-            if profile['role']=='mu_deep_reviewer':task.update(previous_model='gpt-6.1-sol',blocker='unresolved_technical',discriminator='D',evidence=['E'])
+            if profile['role']=='mu_deep_reviewer':task.update(previous_model='gpt-6.2-sol',blocker='unresolved_technical',discriminator='D',evidence=['E'])
             selected,files=batch.tooling_inputs(task)
             self.assertEqual(batch.digest(files[selected['profile_path']]),selected['profile_sha256'])
             self.assertIn('.agents/CODEX_PACK.md',files)
@@ -384,17 +383,29 @@ class LaunchTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError,'normalized absolute'):
             bootstrap.source_workspace_roots(['relative-root'],source)
 
+    def neutral_git_environment(self):
+        """Test neutral Git discovery independently of this shell's Git settings."""
+        baseline = {name: value for name, value in os.environ.items() if not name.startswith('GIT_')}
+        return patch.dict(os.environ, baseline, clear=True)
+
     def test_neutral_root_rejects_git_ancestry_and_environment_overrides(self):
-        with self.assertRaisesRegex(RuntimeError,'Git ancestry'):
-            bootstrap.validate_neutral_root(Path(__file__).resolve().parent,sys.executable)
-        root=self.outside_git_temp();executable=shutil.which('git')
+        root = self.outside_git_temp()
+        nested = root / 'repo' / 'child'
+        nested.mkdir(parents=True)
+        (nested.parent / '.git').mkdir()
+        executable = shutil.which('git')
         self.assertIsNotNone(executable)
-        self.assertEqual(bootstrap.validate_neutral_root(root,executable)['git_ancestry'],'none')
-        for key in ('GIT_DIR','GIT_COMMON_DIR','GIT_WORK_TREE','GIT_CEILING_DIRECTORIES','GIT_CONFIG_COUNT'):
-            with patch.dict(os.environ,{key:'override'}),self.assertRaisesRegex(RuntimeError,'environment overrides'):
-                bootstrap.validate_neutral_root(root,executable)
-        with patch.object(bootstrap.subprocess,'run',return_value=subprocess.CompletedProcess([],128,'','fatal: another failure')):
-            with self.assertRaisesRegex(RuntimeError,'Cannot establish absence'):bootstrap.validate_neutral_root(root,executable)
+        with self.neutral_git_environment():
+            with self.assertRaisesRegex(RuntimeError, 'Git ancestry'):
+                bootstrap.validate_neutral_root(nested, executable)
+            self.assertEqual(bootstrap.validate_neutral_root(root, executable)['git_ancestry'], 'none')
+            for key in ('GIT_DIR', 'GIT_COMMON_DIR', 'GIT_WORK_TREE', 'GIT_CEILING_DIRECTORIES', 'GIT_CONFIG_COUNT'):
+                with patch.dict(os.environ, {key: 'override'}), self.assertRaisesRegex(RuntimeError, 'environment overrides'):
+                    bootstrap.validate_neutral_root(root, executable)
+            failure = subprocess.CompletedProcess([], 128, '', 'fatal: another failure')
+            with patch.object(bootstrap.subprocess, 'run', return_value=failure):
+                with self.assertRaisesRegex(RuntimeError, 'Cannot establish absence'):
+                    bootstrap.validate_neutral_root(root, executable)
 
     def test_new_implementation_runs_in_neutral_tooling_with_source_owned_mcp_and_scratch(self):
         root=self.outside_git_temp()
@@ -414,7 +425,8 @@ class LaunchTests(unittest.TestCase):
             layer=worker_context.scoped_mcp_args(config)
             (worker/'.codex/config.toml').write_text('developer_instructions="read .local/workspace/worker.json"\n'+'\n'.join(layer[i+1] for i,x in enumerate(layer) if x=='-c'))
             return {'status':'WORKER_CONFIGURED','root':str(worker)}
-        with patch.object(bootstrap.Path,'cwd',return_value=worker),patch.object(worker_context,'setup',side_effect=setup), \
+        with self.neutral_git_environment(), patch.object(bootstrap.Path,'cwd',return_value=worker), \
+             patch.object(worker_context,'setup',side_effect=setup), \
              patch.object(bootstrap,'validate_neutral_root',wraps=bootstrap.validate_neutral_root) as neutral, \
              patch.object(bootstrap.shutil,'which',return_value='/exact/codex'), \
              patch.object(runtime_hooks,'verify_invocation_hooks',side_effect=[{'trusted_hooks':4,'workspace_write_roots':[str(root/'parent'),str(root/'parent')]},
@@ -471,10 +483,10 @@ class LaunchTests(unittest.TestCase):
                     def setup(*args):
                         (worker/'.codex/config.toml').write_text('developer_instructions="worker fixture"\n')
                     with patch.object(bootstrap.Path,'cwd',return_value=worker),patch.object(worker_context,'setup',side_effect=setup):
-                        result,runner,_=self.execute('mux-preset',binding,['--model','gpt-6.1-sol','-c','model_reasoning_effort="medium"'],store_ref='rig:mu-core')
+                        result,runner,_=self.execute('mux-preset',binding,['--model','gpt-6.2-sol','-c','model_reasoning_effort="medium"'],store_ref='rig:mu-core')
                     receipt=local/'launch-mux-preset.json'
                 else:
-                    result,runner,_=self.execute('mc-preset',binding,['--model','gpt-6.1-sol','-c','model_reasoning_effort="medium"'])
+                    result,runner,_=self.execute('mc-preset',binding,['--model','gpt-6.2-sol','-c','model_reasoning_effort="medium"'])
                     receipt=Path(launch['run_root'])/'launch-mc-preset.json'
                 self.assertEqual(result,0)
                 command=runner.call_args.args[0]
@@ -488,7 +500,7 @@ class LaunchTests(unittest.TestCase):
                 self.assertNotIn('sandbox_mode',settings)
 
     def test_preset_assignment_or_frozen_policy_tamper_refuses_before_model(self):
-        for field,value in (('model','gpt-6.1-sol'),('effort','medium'),('preset_policy_sha256','0'*64)):
+        for field,value in (('model','gpt-6.2-sol'),('effort','medium'),('preset_policy_sha256','0'*64)):
             with self.subTest(field=field),tempfile.TemporaryDirectory() as directory:
                 _,_,binding,_=self.preset_fixture(Path(directory),'native-accounting-review')
                 path=Path(binding['path']);launch=json.loads(path.read_bytes());launch['assignment'][field]=value

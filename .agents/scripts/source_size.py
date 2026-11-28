@@ -7,6 +7,9 @@ from pathlib import Path
 import subprocess
 import sys
 
+from source_checkout import git_command, git_environment, validate_source_checkout
+from workspace import standalone
+
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = '.agents/metrics/modules.json'
 SNAPSHOT = '.agents/metrics/source-size.json'
@@ -28,10 +31,8 @@ class Repo:
         self.attributes_source = self.git('hash-object', '-t', 'tree', '--stdin', data=b'').decode().strip()
 
     def git(self, *args, data=None):
-        command = ['git', '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'gc.auto=0',
-                   '-c', 'maintenance.auto=false', '-c', 'core.attributesFile=' + os.devnull,
-                   '-C', str(self.root), *args]
-        env = os.environ.copy()
+        command = git_command('-c', 'core.attributesFile=' + os.devnull, *args, checkout=self.root)
+        env = git_environment()
         env['GIT_ATTR_NOSYSTEM'] = '1'
         if self.attributes_source:
             env['GIT_ATTR_SOURCE'] = self.attributes_source
@@ -291,10 +292,16 @@ def startup_check(repo=None):
             'pending_worktree_changes': unstaged, 'untracked_candidates': untracked}
 
 
-def main():
+def select_repository(parser, selected):
+    if selected is None and standalone(ROOT):
+        parser.error('Specify --repo <Xray checkout> when running from the standalone DevKit')
+    return Repo(validate_source_checkout(selected or ROOT))
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['snapshot', 'verify', 'report', 'history'])
-    parser.add_argument('--repo', type=Path, default=ROOT)
+    parser.add_argument('--repo', type=Path, help='Xray source checkout containing the selected Git objects')
     parser.add_argument('--source', default='HEAD')
     parser.add_argument('--upstream')
     parser.add_argument('--catalog', type=Path)
@@ -303,22 +310,24 @@ def main():
     parser.add_argument('--after', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--limit', type=int, default=20)
-    args = parser.parse_args()
-    repo = Repo(args.repo)
-    if args.action == 'snapshot':
+    args = parser.parse_args(argv)
+    if args.action == 'report':
+        if not args.before or not args.after:
+            parser.error('report requires --before and --after snapshots')
+        result = report(json.loads(args.before.read_bytes()), json.loads(args.after.read_bytes()))
+    elif args.action == 'snapshot':
+        repo = select_repository(parser, args.repo)
         if not args.upstream:
             parser.error('snapshot requires --upstream <exact adopted official ref>')
         source = args.source if args.source == 'INDEX' else repo.commit(args.source)
         result = build(repo, source, args.upstream, catalog_read(repo, source, args.catalog))
     elif args.action == 'verify':
+        repo = select_repository(parser, args.repo)
         snap = verify(repo, args.source, args.catalog, args.snapshot)
-        result = {'status': 'VERIFIED', 'source': args.source, 'upstream_sha': snap['upstream_sha'],
+        result = {'status': 'VERIFIED', 'repo': str(repo.root), 'source': args.source, 'upstream_sha': snap['upstream_sha'],
                   'source_fingerprint': snap['source_fingerprint'], 'modules': snap['modules']}
-    elif args.action == 'report':
-        if not args.before or not args.after:
-            parser.error('report requires --before and --after snapshots')
-        result = report(json.loads(args.before.read_bytes()), json.loads(args.after.read_bytes()))
     else:
+        repo = select_repository(parser, args.repo)
         if args.limit < 1:
             parser.error('history limit must be positive')
         result = []
@@ -341,6 +350,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+    except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print('SOURCE_SIZE_BLOCKED: ' + str(error), file=sys.stderr)
         raise SystemExit(1)

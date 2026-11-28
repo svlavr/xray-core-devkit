@@ -126,7 +126,7 @@ def inspect(home, root, thread_id, hours=24, now=None):
     models = {}
     if catalog_path.is_file():
         catalog = json.loads(catalog_path.read_text(encoding='utf-8'))
-        names = {'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', row['model']}
+        names = {'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6-luna', row['model']}
         for item in catalog.get('models', []):
             if item.get('slug') in names:
                 models[item['slug']] = {key: item.get(key) for key in

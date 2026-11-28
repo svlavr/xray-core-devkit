@@ -378,7 +378,7 @@ version = "sha:exact"
             identity='single-'+agent_batch.digest(agent_batch.encoded(task))[:24]
             packet={'batch_id':identity,'sources':{},'jobs':[{**task,'key':'task','inputs':[]}]}
             data={'distribution':'fixture','user':'owner','city':'/city'}
-            old={'id':'mc-retained','key':'task','phase':'routed','route':{'model':'gpt-6.1-sol'},'metadata':{}}
+            old={'id':'mc-retained','key':'task','phase':'routed','route':{'model':'gpt-6.2-sol'},'metadata':{}}
             state={'batch_id':identity,'namespace':agent_batch.namespace(data),'packet_hash':agent_batch.digest(agent_batch.encoded(packet)),
                 'evidence':{'linux':'/saved','files':manifest,'manifest_sha256':agent_batch.digest((frozen/'manifest.json').read_bytes())},'jobs':[old]}
             (state_dir/(identity+'.json')).write_text(json.dumps(state));real_path=Path

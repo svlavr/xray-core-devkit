@@ -8,12 +8,14 @@ import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import zipfile
 
 import xray_analysis as analysis
 from resource_guard import CancelledError, run as guarded_run, ManagedProcess, stop
+from source_checkout import validate_source_checkout
 
 
 class GraphContractTests(unittest.TestCase):
@@ -32,6 +34,16 @@ class GraphContractTests(unittest.TestCase):
             self.assertEqual(analysis.node_executable(), 'recorded-node')
             with patch.dict(os.environ, {'XRAY_ANALYSIS_NODE': 'explicit-node'}):
                 self.assertEqual(analysis.node_executable(), 'explicit-node')
+
+    def test_graph_uses_ascii_windows_scratch_without_changing_source(self):
+        toolkit_temp = Path('toolkit-工具/.local/host/transient')
+        tools = Path('analysis-tools')
+        with patch.object(analysis, 'os', SimpleNamespace(name='nt')), \
+             patch.object(analysis, 'TRANSIENT', toolkit_temp), patch.object(analysis, 'TOOLS', tools):
+            self.assertEqual(analysis.graph_transient(), tools / 'graph-temp')
+        with patch.object(analysis, 'os', SimpleNamespace(name='posix')), \
+             patch.object(analysis, 'TRANSIENT', toolkit_temp), patch.object(analysis, 'TOOLS', tools):
+            self.assertEqual(analysis.graph_transient(), toolkit_temp)
 
     def test_cancelled_refresh_does_not_enter_owner_or_publish(self):
         cancelled=threading.Event();cancelled.set()
@@ -307,6 +319,34 @@ class CommittedArchiveTests(unittest.TestCase):
         with patch.object(analysis, 'ROOT', self.repo):
             with self.assertRaisesRegex(RuntimeError, 'No covered source roots'):
                 analysis.committed_source_paths(head)
+
+    def test_external_checkout_binding_reports_selected_dirty_source(self):
+        (self.repo / 'README.md').write_text('source fixture\n')
+        (self.repo / 'go.mod').write_text('module github.com/xtls/xray-core\n')
+        (self.repo / 'core').mkdir()
+        (self.repo / 'core/source.go').write_text('package core\n')
+        head = self.commit()
+        fresh = self.repo / 'core/untracked.go'
+        fresh.write_text('package core\nvar Draft int\n')
+        with patch.object(sys, 'argv', ['xray_analysis.py', 'status', '--root', str(self.repo)]), \
+             patch.object(analysis, 'ROOT', analysis.ROOT), patch('sys.stdout') as stdout:
+            self.assertEqual(analysis.main(), 0)
+        value = json.loads(stdout.write.call_args_list[0].args[0])['source']
+        self.assertEqual(Path(value['repo']), self.repo)
+        self.assertEqual(value['head'], head)
+        self.assertIn('core/untracked.go', value['dirty'])
+        self.assertFalse((self.repo / '.local/workspace/context.json').exists())
+
+    def test_explicit_source_rejects_git_worktree_override_and_nested_path(self):
+        (self.repo / 'README.md').write_text('source fixture\n')
+        (self.repo / 'go.mod').write_text('module github.com/xtls/xray-core\n')
+        (self.repo / 'core').mkdir()
+        self.commit()
+        with self.assertRaisesRegex(ValueError, 'top level'):
+            validate_source_checkout(self.repo / 'core', binary=self.binary)
+        with patch.dict(os.environ, {'GIT_WORK_TREE': str(self.repo / 'core')}):
+            with self.assertRaisesRegex(ValueError, 'GIT_WORK_TREE'):
+                validate_source_checkout(self.repo, binary=self.binary)
 
 
 if __name__ == '__main__':

@@ -4,22 +4,30 @@ Use this reference to find a file's purpose, who reads it, and where to change a
 
 ## Ownership and update rules
 
-**Bundled** files are maintained toolkit source, settings, examples or documentation. The [manifest](../devkit-manifest.json) inventories their hashes. The installer copies `.agents/`, `.codex/agents/`, `docs/` and `examples/` into the explicitly selected source checkout. Root tools, root documentation, legal files and `tests/` stay in the distribution. It adds marked blocks to the target's `AGENTS.md` and `.gitignore`, preserving surrounding text; it does not replace them with the distribution versions.
+**Bundled files** live together in the DevKit directory. The [manifest](../devkit-manifest.json) lists the bytes shipped in the archive. Each session selects a separate Xray checkout. The primary coordinator, skills and role profiles are shared across selected sources.
 
-`devkit.py update` is explicit. It replaces a managed file only if its content still matches the recorded installed version or already matches the new version; installed hashes normalize LF/CRLF differences. Conflicting local edits or modified managed blocks stop the update before writes. Removed managed files require explicit retirement review. Unmanaged files are preserved. There is no automatic synchronization with the original devkit directory, dependency upgrade or runtime upgrade.
+To retire an old source-side installation, use the [migration guide](MIGRATION.md). Migration reads the previous receipt and distinguishes unchanged managed files from user edits and repository-tracked files.
 
-**Project-owned inputs** come from the source owner. **Generated host state** is ignored machine-specific output. Both are listed below. Customize project rules outside managed blocks in the target's `AGENTS.md`, or make a deliberate change to a linked maintained file. Local edits to installed bundled files must be reconciled before a managed update. Regenerate generated state with its owning command rather than committing it.
+**Project-owned inputs** belong to the source owner. **Generated host state** stays on the machine. The chat-language setting is held in the DevKit host context and can be changed without reinstalling tools.
+
+## Shared installation and public PR workflow
+
+- [English](../README.md), [Русский](../README.ru.md), [简体中文](../README.zh-CN.md). The installation and example PR workflow are available in all three languages.
+- [Dependencies](DEPENDENCIES.md), [migration](MIGRATION.md) and [configuration](CONFIGURATION.md) cover optional tools, the source-side v1 installation and local settings.
+- [source_worktree.py](../.agents/scripts/source_worktree.py) creates a worktree from the explicitly selected repository and revision. [session.py](../.agents/scripts/session.py) binds the same source to an agent session and its MCP tools.
+- [Upstream direction](../.agents/skills/xray-upstream-direction/SKILL.md), [authoring](../.agents/skills/xray-upstream-authoring/SKILL.md) and [PR work](../.agents/skills/xray-upstream-pr/SKILL.md) cover design, implementation and review.
+- [RPRX](../.agents/skills/xray-rprx-review/SKILL.md) and [Fangliding](../.agents/skills/xray-fangliding-review/SKILL.md) provide public human engineering precedents for two [reviewer](../.codex/agents/mu_rprx_reviewer.toml) [profiles](../.codex/agents/mu_fangliding_reviewer.toml). See each skill for scope and sources.
 
 ## Distribution root and reader guides
 
 - [README.md](../README.md): human entry point and quick start; read before installation.
 - [AGENTS.md](../AGENTS.md): contributor scope, ownership and publication rules read by agents in this distribution. The target retains its own instructions.
 - [.agents/CODEX_PACK.md](../.agents/CODEX_PACK.md): compact mandatory authority/access and task-selected references read at startup; retains the complete skill/role catalog.
-- [devkit.py](../devkit.py): distribution command for `manifest`, `verify`, `install`, `update`, `package`; maintainers edit installer policy here. Users select an explicit target and can inspect `--dry-run`.
+- [devkit.py](../devkit.py) verifies and packages the distribution, and previews or applies a legacy installation migration.
 - [devkit-manifest.json](../devkit-manifest.json): generated public file inventory/SHA256 values read by verification, packaging, installation and audit. Regenerate with `python devkit.py manifest` after reviewing public bytes. It does not hash itself.
 - [audit.py](../audit.py): maintainer command checking verified payload for credential patterns, personal paths and local dependency resolutions; reports locations without matched secrets. Pattern checks do not replace content review.
 - [.gitattributes](../.gitattributes): distribution Git text policy (`text eol=lf`); maintained, not installed into a target.
-- [.gitignore](../.gitignore): excludes local state/config/hooks, attachments, caches, dependencies and credentials. Installer adds its own bounded target block; this file is not copied wholesale.
+- [.gitignore](../.gitignore) excludes local settings, attachments, caches, dependencies and credentials from the toolkit repository.
 - [LICENSE](../LICENSE): toolkit license; read for use/redistribution terms.
 - [NOTICE](../NOTICE): attribution notice; retain when redistributing.
 - [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md): dependency provenance/license obligations; read before third-party installation/redistribution and update with pins.
@@ -88,26 +96,26 @@ The ten `agents/openai.yaml` files below provide skill UI labels, short descript
 
 ## Native roles and policy settings
 
-`workspace.py` reads nineteen maintained roles when generating/validating `.codex/config.toml`; `session.py` passes absolute role paths to a fresh Codex invocation. Codex reads the selected definition when creating a child. Stable role names do not identify source ownership.
+`workspace.py` reads 21 maintained roles when generating/validating `.codex/config.toml`; `session.py` passes absolute role paths to a fresh Codex invocation. Codex reads the selected definition when creating a child. Stable role names do not identify source ownership.
 
 - [.codex/agents/mu_explorer.toml](../.codex/agents/mu_explorer.toml): narrow read-only exploration; Luna high.
-- [.codex/agents/mu_investigator.toml](../.codex/agents/mu_investigator.toml): bounded cross-file investigation; Sol 6.1 high.
-- [.codex/agents/mu_upstream_researcher.toml](../.codex/agents/mu_upstream_researcher.toml): external/upstream/dependency evidence; Sol 6.1 high.
-- [.codex/agents/mu_solution_researcher.toml](../.codex/agents/mu_solution_researcher.toml): practical native/direct/external implementation research; Sol 6.1 high.
-- [.codex/agents/mu_innovator.toml](../.codex/agents/mu_innovator.toml): complete mechanisms, alternatives and falsifiers; Sol 6.1 high.
-- [.codex/agents/mu_design_critic.toml](../.codex/agents/mu_design_critic.toml): independent premise/design counterexamples or acceptance; Sol 6.1 high.
-- [.codex/agents/mu_test_architect.toml](../.codex/agents/mu_test_architect.toml): consumer acceptance and experiment/evaluator controls; Sol 6.1 high.
-- [.codex/agents/mu_agent_evaluator.toml](../.codex/agents/mu_agent_evaluator.toml): complete outcome and workflow evaluation; Sol 6.1 high.
-- [.codex/agents/mu_protocol_reviewer.toml](../.codex/agents/mu_protocol_reviewer.toml): configuration/wire/transport/named-peer interoperability; Sol 6.1 high.
-- [.codex/agents/mu_concurrency_reviewer.toml](../.codex/agents/mu_concurrency_reviewer.toml): ownership/transitions/wait graphs and progress; Sol 6.1 high.
-- [.codex/agents/mu_security_reviewer.toml](../.codex/agents/mu_security_reviewer.toml): reachable input-to-sink security and trust boundaries; Sol 6.1 high.
-- [.codex/agents/mu_build_qualifier.toml](../.codex/agents/mu_build_qualifier.toml): selected source/toolchain/OS/ABI and native-consumer evidence; Sol 6.1 high.
-- [.codex/agents/mu_behavior_reviewer.toml](../.codex/agents/mu_behavior_reviewer.toml): real-caller behavior and integration verification; Sol 6.1 high.
-- [.codex/agents/mu_simplicity_reviewer.toml](../.codex/agents/mu_simplicity_reviewer.toml): remove unjustified machinery without omitting justified behavior; Sol 6.1 high.
-- [.codex/agents/mu_go_worker.toml](../.codex/agents/mu_go_worker.toml): assigned bounded implementation or explicit experimenter mode; Sol 6.1 high.
-- [.codex/agents/mu_reviewer.toml](../.codex/agents/mu_reviewer.toml): correctness/regressions/tests; Sol 6.1 high.
-- [.codex/agents/mu_performance_reviewer.toml](../.codex/agents/mu_performance_reviewer.toml): controlled measurement design or independent allocations/latency/load review; Sol 6.1 high.
-- [.codex/agents/mu_critical_reviewer.toml](../.codex/agents/mu_critical_reviewer.toml): concurrency/security/Android/release; Sol 6.1 high.
+- [.codex/agents/mu_investigator.toml](../.codex/agents/mu_investigator.toml): bounded cross-file investigation; Sol 6.2 high.
+- [.codex/agents/mu_upstream_researcher.toml](../.codex/agents/mu_upstream_researcher.toml): external/upstream/dependency evidence; Sol 6.2 high.
+- [.codex/agents/mu_solution_researcher.toml](../.codex/agents/mu_solution_researcher.toml): practical native/direct/external implementation research; Sol 6.2 high.
+- [.codex/agents/mu_innovator.toml](../.codex/agents/mu_innovator.toml): complete mechanisms, alternatives and falsifiers; Sol 6.2 high.
+- [.codex/agents/mu_design_critic.toml](../.codex/agents/mu_design_critic.toml): independent premise/design counterexamples or acceptance; Sol 6.2 high.
+- [.codex/agents/mu_test_architect.toml](../.codex/agents/mu_test_architect.toml): consumer acceptance and experiment/evaluator controls; Sol 6.2 high.
+- [.codex/agents/mu_agent_evaluator.toml](../.codex/agents/mu_agent_evaluator.toml): complete outcome and workflow evaluation; Sol 6.2 high.
+- [.codex/agents/mu_protocol_reviewer.toml](../.codex/agents/mu_protocol_reviewer.toml): configuration/wire/transport/named-peer interoperability; Sol 6.2 high.
+- [.codex/agents/mu_concurrency_reviewer.toml](../.codex/agents/mu_concurrency_reviewer.toml): ownership/transitions/wait graphs and progress; Sol 6.2 high.
+- [.codex/agents/mu_security_reviewer.toml](../.codex/agents/mu_security_reviewer.toml): reachable input-to-sink security and trust boundaries; Sol 6.2 high.
+- [.codex/agents/mu_build_qualifier.toml](../.codex/agents/mu_build_qualifier.toml): selected source/toolchain/OS/ABI and native-consumer evidence; Sol 6.2 high.
+- [.codex/agents/mu_behavior_reviewer.toml](../.codex/agents/mu_behavior_reviewer.toml): real-caller behavior and integration verification; Sol 6.2 high.
+- [.codex/agents/mu_simplicity_reviewer.toml](../.codex/agents/mu_simplicity_reviewer.toml): remove unjustified machinery without omitting justified behavior; Sol 6.2 high.
+- [.codex/agents/mu_go_worker.toml](../.codex/agents/mu_go_worker.toml): assigned bounded implementation or explicit experimenter mode; Sol 6.2 high.
+- [.codex/agents/mu_reviewer.toml](../.codex/agents/mu_reviewer.toml): correctness/regressions/tests; Sol 6.2 high.
+- [.codex/agents/mu_performance_reviewer.toml](../.codex/agents/mu_performance_reviewer.toml): controlled measurement design or independent allocations/latency/load review; Sol 6.2 high.
+- [.codex/agents/mu_critical_reviewer.toml](../.codex/agents/mu_critical_reviewer.toml): concurrency/security/Android/release; Sol 6.2 high.
 - [.codex/agents/mu_deep_reviewer.toml](../.codex/agents/mu_deep_reviewer.toml): one evidenced discriminator unresolved after Sol; Astra high.
 
 Roles disable nesting. `sandbox_mode` expresses intent; actual access follows parent-session permissions. Changes to names, models, effort, language prefix or inventory must also update `workspace.py` checks/tests. Regenerate config and start a fresh session after accepted policy changes. Roles do not override the primary model.
@@ -147,7 +155,7 @@ These maintained Python files live in `.agents/scripts/`. Some are commands, oth
 - [role_bootstrap.py](../.agents/scripts/role_bootstrap.py): trigger/store/claim validation, native-session trigger recovery, immutable job re-exec including resume, retained generic legacy identities, mode-specific cwd/MCP, and invocation-scoped project/hook trust before the guarded model process.
 - [local_environment.py](../.agents/scripts/local_environment.py): imported context loader/bounded Git wrapper used by analysis; refuses absent/wrong-root context instead of borrowing another project.
 - [context_policy.py](../.agents/scripts/context_policy.py): policy reader/catalog checker/TOML generator imported by workspace/external configuration.
-- [language_policy.py](../.agents/scripts/language_policy.py): maintained primary/worker strings imported by workspace/worker context/dispatch/overlays; English internal reports and Russian primary human replies.
+- [language_policy.py](../.agents/scripts/language_policy.py): maintained primary/worker strings imported by workspace/worker context/dispatch/overlays; English internal reports and the configured coordinator reply language.
 - [context_diagnostics.py](../.agents/scripts/context_diagnostics.py): explicit `--thread` command reads bounded local Codex state/rollout accounting; emits selected usage/runtime fields without prompts/credentials.
 - [dependencies.py](../.agents/scripts/dependencies.py): explicit selected-tools-root `install`/`status`; consumes locks and runs guarded Go/npm installation outside checkout.
 
@@ -221,7 +229,7 @@ Two distribution-only tests stay outside the installed payload:
 
 These entries describe the selected source project's inputs, not policies supplied by the toolkit. Follow the linked guide/parser; do not borrow another project's policies. The installer preserves source-owned instructions outside its managed block and does not generate the project policies/catalogs below. Source owners decide which belong in their repository.
 
-- Target `AGENTS.md`, optional `AGENTS.override.md`: source instructions/task authority read by agents; durable rules outside managed blocks. The distribution's root [AGENTS.md](../AGENTS.md) governs toolkit contributors; the installer adds only its guidance block to the target's own file. See [PROJECT_SCOPE.md](PROJECT_SCOPE.md).
+- Target `AGENTS.md` and optional `AGENTS.override.md` contain source-owner instructions. The standalone setup writes its own configuration in the DevKit directory. See [PROJECT_SCOPE.md](PROJECT_SCOPE.md).
 - `.agents/project.json`: optional user setup/publication selections read by workspace/export policy. Keys: `baseline`, `expected_branch`, `integrating_url`, `integrating_branch`, `public_url`, `public_branch`, `anchor`, `public_push_mode`; see [CONFIGURATION.md](CONFIGURATION.md). Rerun setup after branch/baseline selection. Destinations do not rewrite remotes.
 - `.agents/metrics/modules.json`: reviewed actual owner catalog consumed by accounting; start from the linked example and replace synthetic owners.
 - `.agents/metrics/shared-integration.json`: optional exact blob ownership/consumer map selected by catalog and checked by `ownership_map.py`.
@@ -234,7 +242,7 @@ These entries describe the selected source project's inputs, not policies suppli
 These are not bundled maintained source. Keep them untracked; never package account state or reuse another checkout's context. See [CONFIGURATION.md](CONFIGURATION.md) for setup and [ORCHESTRATION.md](ORCHESTRATION.md) for external setup.
 
 - `.local/workspace/devkit-install.json`: installer target/managed hashes/block state; update reads/replaces after successful writes. Preserve it; editing hashes cannot safely reconcile real local modifications.
-- `.local/workspace/context.json`: setup records root, selected comparison SHA/branch, executable/tools paths, remotes and config hash; startup/session/analysis read it. Rerun setup to refresh. Comparison selection is not adopted-upstream proof.
+- `.local/workspace/context.json` records the local DevKit setup, tools and chat language. Use `workspace.py language` to inspect or change that preference. Session source identity is selected separately with `--source`.
 - `.codex/config.toml`: generated primary settings referencing roles/scripts. Setup refuses tracked/aliased files, unrelated existing config and locally edited generated bytes. Save/reconcile edits before regeneration; customize maintained inputs. Fresh sessions load changes.
 - `.local/workspace/orchestration.json`: init-context writes explicit WSL connection/root and refuses an existing connection; orchestration reads it. Connection changes need deliberate store review.
 - `.local/workspace/worker.json`, worker `context.json`/`.codex/config.toml`: isolated base/queue config consumed by workers/Go adapter; pre-start refreshes from prepared wave. Durable customization belongs in inputs/task packets.
@@ -251,4 +259,4 @@ Account-local Codex authentication, model catalogs and hook-trust state remain o
 
 For source settings, edit project instructions/selections or explicit host inputs, then regenerate their owning layer. For toolkit maintenance, edit bundled source and linked instructions/tests together; run `workspace.py validate`, relevant guarded regressions and content review. Once bytes stabilize, run `devkit.py manifest`, `devkit.py verify` and `audit.py`; see [MAINTENANCE.md](MAINTENANCE.md). Manifest refresh accepts current bytes, so review must precede it.
 
-Installed users review the distribution, run `devkit.py update --target <source-root> --dry-run`, reconcile conflicts and explicitly update. Reinstall changed dependencies separately, rerun setup when settings change and launch a fresh session. External helpers/adviser overlays change through explicit configure; runtime packages require a fresh install. Verifying one layer does not prove the others or authorize publication.
+Update the DevKit directory as described in [INSTALLATION.md](INSTALLATION.md), verify its manifest, and regenerate host settings for a new session. For an installation made by a previous source-copy release, see [MIGRATION.md](MIGRATION.md).

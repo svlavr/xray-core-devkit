@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import session
-from role_profiles import ROOT, load_profile, preset_policy
+from role_profiles import ROOT, load_profile, override_root, preset_policy
 
 
 class SessionTests(unittest.TestCase):
@@ -23,9 +23,112 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(session.build_command('codex',root,tail),
                              ['codex','-C',str(root),*session.configuration_args(root),*tail])
 
+    def test_standalone_source_info_and_exec_switch_branches_without_copying_files(self):
+        import workspace
+        with tempfile.TemporaryDirectory() as directory:
+            root = self.fixture(directory)
+            (root / 'devkit.py').touch()
+            context = root / '.local/workspace/context.json'
+            context.parent.mkdir(parents=True)
+            context.write_text(json.dumps({'python': 'python', 'analysis_tools': str(root),
+                                           'chat_language': 'zh-CN'}))
+            source_a = root / 'source-a'
+            source_b = root / 'source-b'
+            source_a.mkdir()
+            source_b.mkdir()
+            def source_scope(_toolkit, source):
+                return {'source': str(source), 'head': 'a' * 40, 'branch': source.name,
+                        'tooling_root': str(root), 'tooling_head': None, 'status': []}
+            verified = {'skills': 23, 'roles': 21, 'chat_language': 'zh-CN'}
+            with patch.object(session, 'ROOT', root), patch.object(workspace, 'ROOT', root), \
+                 patch.object(session, 'verify', return_value=verified), \
+                 patch.object(session, 'source_scope', side_effect=source_scope), \
+                 patch.object(session.shutil, 'which', return_value='codex'), \
+                 patch.object(session, 'run', return_value=subprocess.CompletedProcess([], 0)) as run, \
+                 patch('builtins.print') as output:
+                self.assertEqual(session.main(['--source', str(source_a), '--source-info']), 0)
+                report = json.loads(output.call_args.args[0])
+                self.assertEqual(report['mcp_servers']['xray_gopls_windows']['args'][-2:],
+                                 ['--root', str(source_a)])
+                self.assertEqual(report['chat_language'], 'zh-CN')
+                self.assertEqual(report['codex_cwd'], str(root))
+                self.assertIsNone(report['tooling_head'])
+                run.assert_not_called()
+                self.assertEqual(session.main(['--source', str(source_b), '--exec', 'Check branch']), 0)
+                command = run.call_args.args[0]
+                settings = {}
+                for index, argument in enumerate(command[:-1]):
+                    if argument == '-c':
+                        key, value = command[index + 1].split('=', 1)
+                        settings[key] = json.loads(value)
+                self.assertEqual(command[:3], ['codex', '-C', str(root)])
+                self.assertEqual(command[command.index('--add-dir') + 1], str(source_b))
+                self.assertEqual(settings['mcp_servers.xray_gopls_windows.args'][-2:], ['--root', str(source_b)])
+                self.assertIn(str(source_b), settings['developer_instructions'])
+                self.assertIn('Chinese', settings['developer_instructions'])
+                self.assertIn('--skip-git-repo-check', command)
+            self.assertFalse(list(source_a.iterdir()))
+            self.assertFalse(list(source_b.iterdir()))
+
+    def test_standalone_refuses_missing_source(self):
+        with patch.object(session, 'standalone', return_value=True), patch.object(session, 'verify') as verify, \
+             patch.object(session, 'run') as run, patch('sys.stderr'):
+            with self.assertRaises(SystemExit) as error:
+                session.main(['--exec', 'question'])
+            self.assertEqual(error.exception.code, 2)
+            verify.assert_not_called()
+            run.assert_not_called()
+
+    def test_source_bound_cli_options_cannot_invoke_a_native_subcommand(self):
+        scope = {'source': 'source', 'head': 'a' * 40, 'branch': None,
+                 'tooling_root': str(ROOT), 'tooling_head': 'b' * 40}
+        with patch.object(session, 'configuration_args', return_value=[]):
+            with self.assertRaisesRegex(ValueError, 'one quoted prompt'):
+                session.build_command('codex', ROOT, ['review', '--uncommitted'],
+                                      'mu_reviewer', execute=True, scope=scope)
+            with self.assertRaisesRegex(ValueError, 'one quoted prompt'):
+                session.build_command('codex', ROOT, ['resume', '--last'],
+                                      'mu_reviewer', scope=scope)
+            for supplied in (['--json', 'review'], ['--json', '--', 'review']):
+                command = session.build_command('codex', ROOT, supplied, 'mu_reviewer',
+                                                execute=True, scope=scope)
+                self.assertEqual(command[-3:], ['--json', '--', 'review'])
+            options, prompt = session.scoped_tail(['--output-schema', 'review', '--', '-prompt'], True)
+            self.assertEqual(options, ['--output-schema', 'review'])
+            self.assertEqual(prompt, ['--', '-prompt'])
+
+    def test_direct_worker_uses_selected_model_unless_a_preset_applies(self):
+        models = {'ordinary': 'gpt-example', 'explore': 'gpt-example-explore', 'deep': 'gpt-example-deep'}
+        cases = [('mu_reviewer', None, 'gpt-example'),
+                 ('mu_explorer', None, 'gpt-example-explore'),
+                 ('mu_deep_reviewer',
+                  {'previous_model': 'gpt-example', 'blocker': 'unresolved_technical',
+                   'discriminator': 'Specific open behavior', 'evidence': ['First ordinary review']},
+                  'gpt-example-deep'),
+                 ('mu_reviewer', {'preset': 'native-accounting-review', 'bounded': True}, 'gpt-6.1-terra')]
+        with patch.object(session, 'configuration_args', return_value=[]):
+            for role, task, model in cases:
+                with self.subTest(role=role, model=model):
+                    command = session.build_command('codex', ROOT, ['inspect'], role, task,
+                                                    model_overrides=models)
+                    self.assertIn('model=' + json.dumps(model), command)
+
+    def test_bound_review_cannot_redirect_roles_or_source_tools(self):
+        scope = {'source': 'source', 'head': 'a' * 40, 'branch': None,
+                 'tooling_root': str(ROOT), 'tooling_head': 'b' * 40}
+        with patch.object(session, 'configuration_args', return_value=[]):
+            for tail in (['--cd=/wrong'], ['--add-dir', 'wrong'], ['--worktree'],
+                         ['-c', 'mcp_servers.xray_gopls_windows.args=["--root","wrong"]']):
+                with self.subTest(tail=tail), self.assertRaises(ValueError):
+                    session.build_command('codex', ROOT, tail, 'mu_investigator', scope=scope)
+            command = session.build_command('codex', ROOT, ['Check caller'], 'mu_investigator',
+                                            {'body': 'Read the selected source'}, scope=scope)
+            self.assertTrue(any('Read the selected source' in argument for argument in command))
+            self.assertTrue(any('Assigned Xray source root: source' in argument for argument in command))
+
     def test_actual_cli_profile_settings_and_exec_reach_runner(self):
         profile=load_profile('mu_security_reviewer')
-        with patch.object(session,'verify'),patch.object(session.shutil,'which',return_value='codex'), \
+        with patch.object(session,'standalone',return_value=False),patch.object(session,'verify',return_value={}),patch.object(session.shutil,'which',return_value='codex'), \
              patch.object(session,'configuration_args',return_value=['-c','agents.enabled=true']), \
              patch.object(session,'run',return_value=subprocess.CompletedProcess([],0)) as run:
             self.assertEqual(session.main(['--role','mu_security_reviewer','--exec','--json','Inspect the scoped trust sink']),0)
@@ -72,8 +175,8 @@ class SessionTests(unittest.TestCase):
                 with self.subTest(override=override):
                     command=session.build_command('codex',ROOT,tail,'mu_innovator')
                     self.assertEqual(command[-len(tail):],tail)
-        self.assertEqual(session.override_root('"model.example" = "value"'),'model.example')
-        self.assertEqual(session.override_root('web_search = disabled'),'web_search')
+        self.assertEqual(override_root('"model.example" = "value"'),'model.example')
+        self.assertEqual(override_root('web_search = disabled'),'web_search')
 
     def test_selected_role_cannot_replace_attested_worker_mcp_identity(self):
         with patch.object(session,'configuration_args',return_value=[]):
@@ -88,17 +191,42 @@ class SessionTests(unittest.TestCase):
             command=session.build_command('codex',ROOT,tail,'mu_investigator')
             self.assertEqual(command[-2:],tail)
 
+    def test_mcp_disable_cannot_replace_the_source_bound_server_table(self):
+        scope = {'source': 'source', 'head': 'a' * 40, 'branch': None,
+                 'tooling_root': str(ROOT), 'tooling_head': 'b' * 40}
+        aggregate_assignments = (
+            'mcp_servers = { xray_gitnexus = { enabled = false } }',
+            '"mcp_servers".xray_gitnexus = { enabled = false }',
+            'mcp_servers.xray_gitnexus.enabled = false\nmcp_servers.xray_gopls_windows.enabled = false',
+        )
+        bound_args = ['-c', 'mcp_servers.xray_gitnexus.args=["--root","source"]',
+                      '-c', 'mcp_servers.xray_gopls_windows.args=["--root","source"]']
+        with patch.object(session, 'configuration_args', return_value=bound_args):
+            for value in aggregate_assignments:
+                for tail in (['-c', value], ['--config=' + value], ['-c' + value]):
+                    for selected_scope in (None, scope):
+                        with self.subTest(tail=tail, source_bound=bool(selected_scope)), \
+                             self.assertRaisesRegex(ValueError, r'mcp_servers\.<server>\.enabled=false'):
+                            session.build_command('codex', ROOT, tail, 'mu_reviewer',
+                                                  execute=True, scope=selected_scope)
+            reduction = 'mcp_servers.xray_gitnexus.enabled=false'
+            command = session.build_command('codex', ROOT, ['-c', reduction, 'Inspect source'],
+                                            'mu_reviewer', execute=True, scope=scope)
+            self.assertIn(bound_args[1], command)
+            self.assertIn(bound_args[3], command)
+            self.assertIn(reduction, command)
+
     def test_deep_cli_execution_requires_existing_evidence_gate(self):
         with patch.object(session,'configuration_args',return_value=[]):
-            with self.assertRaisesRegex(ValueError,'Astra requires'):
+            with self.assertRaisesRegex(ValueError,'Deep review requires'):
                 session.build_command('codex',ROOT,['question'],'mu_deep_reviewer',execute=True)
             command=session.build_command('codex',ROOT,['question'],'mu_deep_reviewer',
-                {'previous_model':'gpt-6.1-sol','blocker':'unresolved_technical',
+                {'previous_model':'gpt-6.2-sol','blocker':'unresolved_technical',
                  'discriminator':'one unresolved technical question','evidence':['Sol attempt receipt']},execute=True)
-            self.assertIn('model="gpt-6-astra"',command)
+            self.assertIn('model="gpt-6.2-astra"',command)
 
     def test_unknown_role_never_reaches_process_runner(self):
-        with patch.object(session,'verify'),patch.object(session.shutil,'which',return_value='codex'), \
+        with patch.object(session,'standalone',return_value=False),patch.object(session,'verify',return_value={}),patch.object(session.shutil,'which',return_value='codex'), \
              patch.object(session,'configuration_args',return_value=[]),patch.object(session,'run') as run:
             with self.assertRaises(ValueError):session.main(['--role','mu_missing','--exec','question'])
             run.assert_not_called()
@@ -107,7 +235,7 @@ class SessionTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root=self.fixture(directory);marker=root/'.local/workspace/worker.json'
             marker.parent.mkdir(parents=True);marker.write_text('{}', encoding='utf-8')
-            with patch.object(session,'ROOT',root),patch.object(session,'verify_worker') as worker, \
+            with patch.object(session,'ROOT',root),patch.object(session,'verify_worker',return_value={}) as worker, \
                  patch.object(session,'verify') as primary,patch.object(session.shutil,'which',return_value='codex'), \
                  patch.object(session,'run',return_value=subprocess.CompletedProcess([],0)):
                 self.assertEqual(session.main(['--core',str(root),'--exec','question']),0)
@@ -118,7 +246,7 @@ class SessionTests(unittest.TestCase):
              patch('builtins.print') as output:
             self.assertEqual(session.main(['--list-roles']),0)
             profiles=json.loads(output.call_args.args[0])
-            self.assertEqual(len(profiles),19)
+            self.assertEqual(len(profiles),21)
             self.assertTrue(all(profile['description'] for profile in profiles))
             verify.assert_not_called();run.assert_not_called()
 

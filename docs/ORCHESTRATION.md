@@ -6,6 +6,23 @@ to a city until the user creates the ignored host context. The examples contain
 synthetic paths. Role and pool names beginning with `mu-` are configurable naming
 conventions, not a connection to another repository.
 
+The standard DevKit workflow uses source-bound Codex sessions. This guide
+covers the optional external runtime. A standalone batch requires an explicit
+Xray source. Its input paths are relative to that checkout. Initialize the local context before previewing a batch.
+
+```powershell
+python -B .agents/scripts/orchestration.py init-context examples/orchestration.json
+python -B .agents/scripts/orchestration.py batch $packet --source $target --plan $planDir
+python -B .agents/scripts/orchestration.py batch $packet --source $target
+python -B .agents/scripts/orchestration.py batch-status $batchId
+```
+
+The preview uses a new directory and records the selected files without submitting to a queue. Run the command without `--plan` only after configuring the worker runtime. If inputs change after preview, generate a new preview before submission.
+
+External implementation via prepare/dispatch uses an already configured
+Xray integration checkout and its local queue. Ordinary source work can use
+the native or CLI role path from the DevKit. [Configuration](CONFIGURATION.md)
+
 ## Pinned runtime and prerequisites
 
 [`.agents/runtime-lock.json`](../.agents/runtime-lock.json) pins Linux amd64 Gas City 1.5.1, Beads 1.3.4,
@@ -103,7 +120,7 @@ Git identity inside this dedicated user account before allowing worker commits.
 Complete `/usr/local/bin/codex login` interactively using the user's own account.
 Credentials stay in Linux `$HOME/.codex` and never enter examples, source bundles,
 queues or commits. Run Codex once to obtain its current `models_cache.json`.
-`configure` verifies that Luna, Terra 6.1, Sol 6.1 and Astra support the maintained context
+`configure` verifies that Luna, Terra 6.1, Sol 6.2 and Astra 6.2 support the maintained context
 policy before admitting these settings. Unsupported access or changed context
 capabilities block setup and need an explicit policy review.
 
@@ -128,7 +145,7 @@ unchanged. Verify needed operations in the actual generated worker environment
 and record its root/profile/execution identity without exporting private inputs.
 Updating the maintained worker generator requires explicit external configure
 deployment and fresh worker sessions, not a global restart or silent profile copy.
-See [MCP configuration](CONFIGURATION.md#mcp-settings) and
+See [MCP configuration](CONFIGURATION.md#roles-and-optional-tools) and
 [service notices](../THIRD_PARTY_NOTICES.md#public-worker-web-retrieval).
 
 ## Select a new host connection
@@ -260,11 +277,11 @@ Integration, review and publication belong to the main coordinator.
 
 Model routing is explicit: bounded lookup uses Luna High; the five matching
 `task.preset` scopes use Terra 6.1 High; broader ordinary implementation and
-analysis/review use Sol 6.1 High. Read [initial model selection](MODEL_ROUTING.md).
+analysis/review use Sol 6.2 High. Read [initial model selection](MODEL_ROUTING.md).
 Luna/Terra unresolved work returns context without an automatic model retry ladder.
 A named technical discriminator still
 unresolved after a Sol attempt, with its evidence attached, may enter the single
-Astra High city-scoped pool. Missing files, access and unrun validation request
+Astra 6.2 High city-scoped pool. Missing files, access and unrun validation request
 context instead of escalating. An unchanged Astra question is not repeated.
 Worker pools are bounded to 23. The city-wide session ceiling is 25, including the
 coordinator and deterministic dispatcher; capacity is a ceiling, not a launch quota.
@@ -318,7 +335,7 @@ selected source repository containing `go.mod` is:
 ```
 
 ```powershell
-python .agents/scripts/orchestration.py batch .local/batch.json
+python .agents/scripts/orchestration.py batch .local/batch.json --source $target
 python .agents/scripts/orchestration.py batch-status example-analysis
 python .agents/scripts/orchestration.py gc -- session list --json
 python .agents/scripts/orchestration.py gc -- bd show TASK-ID --json
@@ -333,7 +350,7 @@ file contents or recognize every secret filename; review every selected input,
 including files such as `.env.production` or key files, before dispatch. Bytes and a
 manifest are verified on Windows and in the Linux reader namespace. Worktree
 read races, aliases, links, corrupt copies and namespace changes block dispatch.
-All 2..23 independent tasks are created before routing; all ready tasks are
+A batch can carry 1–23 tasks. Tasks are created before routing; all ready tasks are
 routed before monitoring. Persistent IDs and task hashes allow resuming the same
 packet after an uncertain create/sling outcome without duplicating jobs.
 Never regenerate an ID to hide an unknown mutation outcome.
@@ -376,7 +393,7 @@ Codex 0.166 linked-worktree hook redirection to a mutable common rig. Their
 separately validated `source_root`, Go MCP, launch receipts and scratch remain
 in the prepared worker. Every source command must specify that exact source
 workdir and use absolute source paths; read its AGENTS instructions first.
-Implementation bundles retain all eighteen maintained skills; advisory bundles
+Implementation bundles retain all 23 maintained skills; advisory bundles
 retain selected packages. The role, source MCP and four trusted hook identities
 reach the invocation as TOML-safe overrides. Parent permission modes, approvals
 and explicit selectors stay inherited. Native-normalized legacy workspace-write

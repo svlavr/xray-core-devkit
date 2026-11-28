@@ -6,19 +6,20 @@ import shutil
 import tempfile
 import unittest
 
+from language_policy import WORKER_INSTRUCTIONS
 from role_profiles import ROOT, SUPPORTED_FEATURES, configuration_args, list_profiles, load_profile, preset_policy, select_profile
 
 
 class RoleProfileTests(unittest.TestCase):
     def test_actual_catalog_instructions_and_hashes(self):
         profiles=list_profiles()
-        self.assertEqual(len(profiles),19)
+        self.assertEqual(len(profiles),21)
         for profile in profiles:
             with self.subTest(role=profile['role']):
                 raw=(ROOT/profile['profile_path']).read_bytes()
                 self.assertEqual(profile['profile_sha256'],hashlib.sha256(raw).hexdigest())
                 self.assertEqual(profile['profile_toml'].encode('utf-8'),raw)
-                self.assertIn('Internal working language: English.',profile['developer_instructions'])
+                self.assertTrue(profile['developer_instructions'].startswith(WORKER_INSTRUCTIONS))
                 self.assertEqual(profile['skills_root'],str(ROOT/'.agents/skills'))
                 settings=dict(argument.split('=',1) for argument in configuration_args(profile)[1::2])
                 self.assertEqual(json.loads(settings['developer_instructions']),profile['developer_instructions'])
@@ -41,9 +42,9 @@ class RoleProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'not Xray Core'):load_profile('mu_innovator',root)
 
     def test_reject_unsupported_model_effort_identity_and_nested_agents(self):
-        replacements=[('gpt-6.1-sol','unavailable-model'),('model_reasoning_effort = "high"','model_reasoning_effort = "ultra"'),
+        replacements=[('gpt-6.2-sol','unavailable-model'),('model_reasoning_effort = "high"','model_reasoning_effort = "ultra"'),
                       ('name = "mu_innovator"','name = "mu_security_reviewer"'),('enabled = false','enabled = true'),
-                      ('gpt-6.1-sol','gpt-6-astra'),('gpt-6.1-sol','gpt-6-luna')]
+                      ('gpt-6.2-sol','gpt-6.2-astra'),('gpt-6.2-sol','gpt-6-luna')]
         for old,new in replacements:
             with self.subTest(replacement=new),tempfile.TemporaryDirectory() as directory:
                 root=self.fixture(directory);path=root/'.codex/agents/mu_innovator.toml'
@@ -97,7 +98,7 @@ class RoleProfileTests(unittest.TestCase):
                 base=load_profile(entry['role'])
                 selected=select_profile(entry['role'],task={'kind':entry['kinds'][0],'preset':name,'bounded':True})
                 self.assertEqual((selected['model'],selected['effort']),('gpt-6.1-terra','high'))
-                self.assertEqual(base['model'],'gpt-6.1-sol')
+                self.assertEqual(base['model'],'gpt-6.2-sol')
                 self.assertEqual(selected['profile_sha256'],base['profile_sha256'])
                 self.assertTrue(selected['developer_instructions'].startswith(base['developer_instructions']))
                 self.assertIn(entry['scope'],selected['developer_instructions'])
@@ -105,7 +106,7 @@ class RoleProfileTests(unittest.TestCase):
                 self.assertEqual(selected['features'],base['features'])
                 self.assertEqual(selected['preset_policy_sha256'],policy_sha)
                 self.assertIn('model="gpt-6.1-terra"',configuration_args(selected))
-                selected['model']='gpt-6.1-sol'
+                selected['model']='gpt-6.2-sol'
                 with self.assertRaisesRegex(ValueError,'identity changed'):configuration_args(selected)
 
     def test_unknown_mismatched_or_unbounded_presets_reject(self):
@@ -118,8 +119,8 @@ class RoleProfileTests(unittest.TestCase):
 
     def test_all_presets_require_exact_bounded_scope_and_keep_default_catalog(self):
         defaults=list_profiles()
-        self.assertEqual({model:sum(profile['model']==model for profile in defaults) for model in ('gpt-6.1-sol','gpt-6-luna','gpt-6-astra')},
-                         {'gpt-6.1-sol':17,'gpt-6-luna':1,'gpt-6-astra':1})
+        self.assertEqual({model:sum(profile['model']==model for profile in defaults) for model in ('gpt-6.2-sol','gpt-6-luna','gpt-6.2-astra')},
+                         {'gpt-6.2-sol':19,'gpt-6-luna':1,'gpt-6.2-astra':1})
         for name,entry in preset_policy()[0].items():
             valid={'preset':name,'kind':entry['kinds'][0],'bounded':True}
             for value in (None,False,1,'true'):

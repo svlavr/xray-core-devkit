@@ -3,25 +3,21 @@
 This reference retains the detailed operating policy. Read only the sections
 selected by the current task and `.agents/CODEX_PACK.md`; the compact entrypoint
 and human-approved scope remain mandatory. It grants no task or publication
-authority. All nineteen roles and eighteen skills remain available.
+authority. All 21 roles and 23 skills remain available.
 
 ## Working language
 
-Use English for internal analysis/reasoning summaries, agent tasks/messages,
-tool/MCP query text, reports, handoffs, queue comments, docs and commit metadata.
-Only the primary coordinator's direct commentary/questions/final replies to the
-human are Russian. A worker's coordinator is an internal recipient, even when
-its output appears in the app. Give native children concise English packets;
-translate the human requirement once rather than copying Russian chat history.
-Preserve exact quotes, source data, paths, identifiers and product localization.
-This is a prompt policy, not proof of the language of unobservable reasoning.
+Internal assignments, queries, evidence reports, handoffs and commit metadata
+use English. The primary coordinator's direct replies follow the saved chat
+language. Literal evidence and requested translations retain their language.
+[Chat-language setup](CONFIGURATION.md#setup-and-chat-language)
 
 ## Authority and routing
 
 Only the narrow `mu_explorer` profile sets `apps=false`, `plugins=false` and
 `memories=false`. Its inherited shell and dedicated source MCP remain subject
 to actual parent access; these settings grant no tools or permissions. Other
-eighteen profiles retain their configured research connectors. Use another
+other profiles retain their configured research connectors. Use another
 maintained competency when an assigned question requires broader research.
 This scoped choice makes no general speed or quality claim.
 
@@ -35,16 +31,13 @@ copies runtime, refreshes indexes, starts implementation or grants publication.
 
 For toolkit-only maintenance, the root containing `devkit.py` is the task root.
 Use `devkit.py verify`, `audit.py` and `workspace.py validate` there to inspect
-the distribution and skill/role inventory. `workspace.py setup` and
-`check_core.py` require an installed Xray source checkout; their results are
-source-root startup evidence and are not DevKit-root checks.
+the distribution and skill/role inventory. `workspace.py setup` configures the standalone DevKit. Bound source startup uses `session.py --source <checkout> --source-info` and an actual Go workspace observation.
 
 Use one task for a small/coupled lookup. For a substantial task with two or more
 independent evidence lanes, dispatch them BEFORE detailed local investigation;
 do not perform each lane yourself and delegate only the last review. After the
 startup guard, identify independent questions and expected artifacts, then use
-native children or, for the selected external lane, `orchestration.py batch
-<packet.json>` for verified inputs and native Gas City admission. Main advances
+native children or, for the selected external lane, `orchestration.py batch <packet.json> --source <checkout>` for verified inputs and native Gas City admission. Main advances
 integration/another independent owner while they run.
 For upstream adaptation, examples include release/PR evidence, DNS resolver
 lifetime and transport/TLS compatibility. Choose lanes from the actual task, not
@@ -73,18 +66,19 @@ native child cards. Report observed overlap separately from configured capacity.
 
 Roles: `mu_explorer` (Luna high); `mu_investigator`,
 `mu_upstream_researcher`, `mu_go_worker`, `mu_reviewer`,
-`mu_performance_reviewer`, `mu_critical_reviewer` (Sol 6.1 high);
+`mu_performance_reviewer`, `mu_critical_reviewer` (Sol 6.2 high);
 `mu_solution_researcher`, `mu_behavior_reviewer` and
-`mu_simplicity_reviewer` also use Sol 6.1 high;
+`mu_simplicity_reviewer` also use Sol 6.2 high;
 `mu_innovator`, `mu_design_critic`, `mu_test_architect` and
-`mu_agent_evaluator` use Sol 6.1 high;
+`mu_agent_evaluator` use Sol 6.2 high;
 `mu_protocol_reviewer`, `mu_concurrency_reviewer`, `mu_security_reviewer` and
-`mu_build_qualifier` also use Sol 6.1 high;
-`mu_deep_reviewer` (Astra high, one named unresolved discriminator after Sol).
+`mu_build_qualifier` also use Sol 6.2 high;
+`mu_rprx_reviewer` and `mu_fangliding_reviewer` apply distinct upstream perspectives;
+`mu_deep_reviewer` (Astra 6.2 high, one named unresolved discriminator after Sol).
 The distributed model policy is: `gpt-6-luna` high for narrow
-exploration, qualified `gpt-6.1-terra` high task presets, `gpt-6.1-sol` high for
+exploration, qualified `gpt-6.1-terra` high task presets, `gpt-6.2-sol` high for
 broader ordinary roles and external worker defaults,
-and `gpt-6-astra` high only for one named deep discriminator. Preserve the
+and `gpt-6.2-astra` high only for one named deep discriminator. Preserve the
 user-selected parent model. Model/effort must be explicit; never inherit Astra
 into the worker pool. Fresh discovery is required for changed native roles.
 Select the role/model automatically without asking the user. Generic child calls
@@ -94,22 +88,22 @@ the parent through an unrestricted full-history fork. Use the single Gas City
 only when that runtime is unavailable and no other Astra adviser is active.
 `orchestration.py dispatch <task.json>` applies `orchestration/models.json`: Luna
 High for bounded lookup, Terra High for a matching initial `task.preset`,
-Sol 6.1 High for broader analysis/implementation/review,
-then one Astra High adviser for a named discriminator still unresolved after Sol.
+Sol 6.2 High for broader analysis/implementation/review,
+then one Astra 6.2 High adviser for a named discriminator still unresolved after Sol.
 Missing inputs/access/environment/test results require evidence, not escalation.
 Read [model routing](MODEL_ROUTING.md) before choosing a preset. Main selects the
 matching bounded scope automatically before the first launch; outside that scope
 retain Sol. Luna/Terra unresolved work returns evidence to main without an
 automatic retry ladder. Frozen old jobs retain their exact assignment and helper.
-After the adviser resolves a question, return implementation to Sol 6.1 High.
+After the adviser resolves a question, return implementation to Sol 6.2 High.
 
-Main selects competencies from the actual nineteen maintained profile descriptions,
+Main selects competencies from the actual 21 maintained profile descriptions,
 then passes `role` to the execution route. Use `session.py --list-roles` for the
 catalog; it also works in the standalone DevKit without source setup. Preserved
 source-owned extra roles/skills remain owner-managed and do not enter this
 catalog or generated mappings automatically. Native `agent_type` admission and
 CLI profile execution are distinct evidence. When an existing session cannot
-admit a named native type, use the installed `session.py --role <name> --exec ...`
+admit a named native type, use `session.py --source <checkout> --role <name> --exec ...`
 or an external packet with `role`, within the same accepted task. No new chat
 or repeated routine authorization is required. Role execution applies the actual
 TOML instructions, model and high effort; the no-role launcher retains normal
@@ -247,9 +241,8 @@ No automatic platform matrix or synthetic success.
 
 ## Temporary resource lifetime
 
-Run host test/build/validation commands through
-`python .agents/scripts/resource_guard.py --timeout <seconds> -- <command>`.
-For example, `python .agents/scripts/resource_guard.py -- go test ./common/buf`.
+Run source checks through the DevKit’s bounded runner with the selected working directory.
+`python .agents/scripts/resource_guard.py --cwd $target --timeout 120 -- go test ./common/buf`.
 The managed command owns its descendant tree and an isolated ignored
 `.local/host/transient/run-*` TEMP/TMP/GOTMPDIR. Normal exit, failure, timeout
 and owner death terminate only that tree; inactive marked scratch is recovered
@@ -263,8 +256,7 @@ separate. Fresh processes are required to adopt edited launchers/configuration;
 do not restart another active chat globally. Session launchers also own child
 TEMP and lifetime; direct desktop validation still uses the managed runner.
 
-Windows gopls, GitNexus, sandboxed Repomix, Context7 and grep.app are enabled for fresh
-primary sessions. Android remains opt-in. No index is built merely at startup.
+Windows gopls is the baseline. GitNexus and sandboxed Repomix depend on the optional tool selection. Android remains opt-in. No index is built merely at startup.
 Repomix can read the selected checkout and owner-approved contracts; its sandbox
 restricts paths to that root, not to files cleared for public disclosure. Request narrow include patterns and
 exclude `.local` raw evidence from bundles. Context7 receives public documentation
@@ -283,9 +275,7 @@ Project tools are edited in place. `.agents/` and `.codex/agents/` are tracked
 in this independent public distribution. Integrating them into a source checkout
 requires the human's explicit destination/task; never attach existing projects
 automatically. `workspace.py setup` generates ignored host settings without
-copying source or project files. `verify` checks the selected root, configured
-expected-branch/publication policy and role/config agreement. It does not require
-an old installer or another checkout. Use the project-local session launcher
+copying source or project files. `verify` checks the DevKit host settings and role/config agreement. Use `--source-info` to inspect the selected Xray checkout. Use the project-local session launcher
 for fresh role discovery when ignored config is not auto-loaded.
 
 Role `sandbox_mode` entries describe intent; they do not impose a separate

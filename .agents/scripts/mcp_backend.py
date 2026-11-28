@@ -4,17 +4,17 @@ import queue
 import subprocess
 import threading
 import time
-from resource_guard import ManagedProcess, stop, bounded_send, check_cancelled
+from resource_guard import ManagedProcess, TRANSIENT, stop, bounded_send, check_cancelled
 
 
 class Backend:
-    def __init__(self, command, cwd, env, stderr, timeout=60, initialize=None, notify=None, deadline=None, cancelled=None):
+    def __init__(self, command, cwd, env, stderr, timeout=60, initialize=None, notify=None, deadline=None, cancelled=None, transient=TRANSIENT):
         self.timeout = timeout
         self.notify = notify
         self.closed = False
         self.inbox = queue.Queue()
         self.proc = ManagedProcess(
-            command, cwd=cwd, env=env, stdin=subprocess.PIPE,
+            command, cwd=cwd, env=env, transient=transient, stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=stderr, text=True, encoding='utf-8',
             bufsize=1, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         self.reader = threading.Thread(target=self._read, daemon=True)

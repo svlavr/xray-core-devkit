@@ -19,19 +19,19 @@ class ContextEvidenceTests(unittest.TestCase):
             rollout = root / 'rollout.jsonl'
             rollout.write_text('\n'.join(json.dumps(item) for item in [
                 {'timestamp': '2026-10-10T18:00:00Z', 'type': 'turn_context',
-                 'payload': {'model': 'gpt-6.1-sol', 'effort': 'high', 'turn_id': 'turn', 'prompt': 'PRIVATE'}},
+                 'payload': {'model': 'gpt-6.2-sol', 'effort': 'high', 'turn_id': 'turn', 'prompt': 'PRIVATE'}},
                 {'timestamp': '2026-10-10T18:03:32.996Z', 'type': 'event_msg',
                  'payload': {'type': 'token_count', 'info': {'model_context_window': 828400,
                     'last_token_usage': {'total_tokens': 477791}, 'secret': 'PRIVATE'}}},
                 {'timestamp': '2026-10-10T18:03:32.998Z', 'type': 'turn_context',
-                 'payload': {'model': 'gpt-6-astra', 'effort': 'high', 'turn_id': 'new-turn'}},
+                 'payload': {'model': 'gpt-6.2-astra', 'effort': 'high', 'turn_id': 'new-turn'}},
                 {'timestamp': '2026-10-10T18:03:32.999Z', 'type': 'event_msg',
                  'payload': {'type': 'token_count', 'info': {'last_token_usage': {'total_tokens': 100}}}},
                 {'timestamp': '2026-10-10T18:06:00Z', 'type': 'compacted', 'payload': {'message': 'PRIVATE'}}
             ]))
             with closing(sqlite3.connect(root / 'state_5.sqlite', isolation_level=None)) as db:
                 db.execute('CREATE TABLE threads(id,cwd,rollout_path,model,reasoning_effort)')
-                db.execute('INSERT INTO threads VALUES(?,?,?,?,?)', ('thread', str(root), str(rollout), 'gpt-6.1-sol', 'high'))
+                db.execute('INSERT INTO threads VALUES(?,?,?,?,?)', ('thread', str(root), str(rollout), 'gpt-6.2-sol', 'high'))
             with closing(sqlite3.connect(root / 'logs_2.sqlite', isolation_level=None)) as db:
                 db.execute('CREATE TABLE logs(id,ts,ts_nanos,thread_id,target,feedback_log_body)')
                 db.execute('INSERT INTO logs VALUES(?,?,?,?,?,?)', (1, 1791655412, 997581300, 'thread',
@@ -43,7 +43,7 @@ class ContextEvidenceTests(unittest.TestCase):
             self.assertTrue(result['observed_limit_matches_generated'])
             self.assertEqual(result['counter_difference'], 198416)
             self.assertEqual(result['rollout_correlation'], 'EXACT_TURN_AND_TIME')
-            self.assertEqual(result['model_at_observation']['model'], 'gpt-6.1-sol')
+            self.assertEqual(result['model_at_observation']['model'], 'gpt-6.2-sol')
             self.assertNotIn('PRIVATE', json.dumps(result))
             self.assertEqual(result['server_last_request']['usage']['total_tokens'], 477791)
             with self.assertRaisesRegex(ValueError, 'another project'):

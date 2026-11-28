@@ -13,7 +13,8 @@ from unittest.mock import patch
 import go_mcp
 import inspect_go
 import package_map
-from resource_guard import run
+from resource_guard import TRANSIENT, run
+from source_checkout import checkout_git
 
 
 class AnalysisHelperTests(unittest.TestCase):
@@ -72,7 +73,8 @@ class AnalysisHelperTests(unittest.TestCase):
         output = self.root / "map.json"
         def execute(*args, **kwargs):
             self.assertEqual(kwargs["env"]["GOWORK"], "off")
-            self.assertEqual(kwargs["transient"], self.root / ".local/host/transient")
+            self.assertEqual(kwargs["transient"], TRANSIENT)
+            self.assertFalse(TRANSIENT.is_relative_to(self.root))
             (self.root / "sample.go").write_text("package changed")
             return subprocess.CompletedProcess(args[0], 0, json.dumps({"ImportPath": "example/p", "Name": "p"}), "")
         with patch.object(package_map, "git", return_value="head"), patch.object(package_map, "run", side_effect=execute), contextlib.redirect_stdout(io.StringIO()):
@@ -124,6 +126,12 @@ class AnalysisHelperTests(unittest.TestCase):
             inspect_go.parse_references({"result": {"content": [{"type": "text", "text": "The object has 2 references"}]}})
 
     def test_symbol_chain_is_bundled_and_environment_matches_receipt(self):
+        (self.root / "go.mod").write_text("module github.com/xtls/xray-core\n")
+        checkout_git("init", checkout=self.root)
+        checkout_git("add", "go.mod", "sample.go", checkout=self.root)
+        checkout_git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
+                     "commit", "--no-gpg-sign", "-m", "Source fixture", checkout=self.root)
+        head = checkout_git("rev-parse", "HEAD", checkout=self.root)
         tools = self.root / "tools"
         (tools / "bin").mkdir(parents=True)
         for name in ("gopls", "ast-grep"):
@@ -138,16 +146,19 @@ class AnalysisHelperTests(unittest.TestCase):
                 self.assertEqual(Path(command[1]).parent, Path(inspect_go.__file__).parent)
                 tail = command[command.index("--args") + 1:]
                 self.assertEqual(Path(tail[0]).parent, Path(inspect_go.__file__).parent)
+                self.assertEqual(Path(tail[tail.index("--transient") + 1]), TRANSIENT)
+                self.assertFalse(TRANSIENT.is_relative_to(self.root))
                 raw = out / "raw"
                 raw.mkdir()
                 texts = ["Workspace: " + str(self.root), "The object has 1 references\nLocated in the file: sample.go\nThe reference is located on line 2, which has content type Value struct{}", "context"]
                 for index, (name, text) in enumerate(zip(("go_workspace", "go_symbol_references", "go_file_context"), texts)):
                     (raw / (str(index) + "-" + name + ".json")).write_text(json.dumps({"result": {"content": [{"type": "text", "text": text}]}}))
             return subprocess.CompletedProcess(command, 0, "[]", "")
-        with patch.object(inspect_go, "git", return_value="head"), patch.object(inspect_go, "run", side_effect=execute), contextlib.redirect_stdout(io.StringIO()):
+        with patch.object(inspect_go, "run", side_effect=execute), contextlib.redirect_stdout(io.StringIO()):
             result = inspect_go.main(["--repo", str(self.root), "--tools", str(tools), "--file", "sample.go", "--symbol", "Value", "--platform", "linux/amd64", "--tags", "custom", "--out", str(out)])
         self.assertEqual(result, 0)
         report = json.loads((out / "inspection.json").read_text())
+        self.assertEqual(report["source_sha"], head)
         self.assertEqual(report["build_environment"]["GOFLAGS"], "-mod=readonly -tags=custom")
         self.assertEqual(report["semantic_references"]["locations"][0]["line"], 2)
         self.assertTrue(report["workspace_verified"])

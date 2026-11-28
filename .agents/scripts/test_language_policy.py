@@ -15,10 +15,23 @@ import agent_batch
 import orchestration
 import worker_context
 import workspace
-from language_policy import PRIMARY_INSTRUCTIONS, WORKER_INSTRUCTIONS
+from language_policy import CHAT_LANGUAGES, PRIMARY_INSTRUCTIONS, WORKER_INSTRUCTIONS, primary_instructions
 
 
 class LanguageInheritanceTests(unittest.TestCase):
+    def test_primary_language_choices_preserve_the_working_language(self):
+        examples = ('language of the user’s request', 'English by default',
+                    'Russian by default', 'Simplified Chinese by default')
+        for value, expected in zip(CHAT_LANGUAGES, examples, strict=True):
+            with self.subTest(value=value):
+                guidance = primary_instructions(value)
+                self.assertTrue(guidance.startswith('Working language: English'))
+                self.assertIn(expected, guidance)
+                self.assertIn('explicit language request for a reply or deliverable', guidance)
+        self.assertEqual(primary_instructions(), PRIMARY_INSTRUCTIONS)
+        with self.assertRaisesRegex(ValueError, 'Unsupported chat language'):
+            primary_instructions('invalid')
+
     def test_primary_and_role_drift_without_changing_parent_model(self):
         config = tomllib.loads(workspace.configuration('python'))
         self.assertEqual(config['developer_instructions'], PRIMARY_INSTRUCTIONS)
@@ -35,7 +48,7 @@ class LanguageInheritanceTests(unittest.TestCase):
             policy=root/'.agents/orchestration/model-presets.json';policy.parent.mkdir(parents=True,exist_ok=True)
             shutil.copyfile(workspace.ROOT/'.agents/orchestration/model-presets.json',policy)
             with patch.object(workspace, 'ROOT', root):
-                self.assertEqual(workspace.validate()['roles'], 19)
+                self.assertEqual(workspace.validate()['roles'], 21)
                 role = root/'.codex/agents/mu_reviewer.toml'
                 role.write_text(role.read_text().replace(WORKER_INSTRUCTIONS, 'Answer the coordinator in Russian.'))
                 with self.assertRaisesRegex(RuntimeError, 'language policy mismatch'):

@@ -10,8 +10,10 @@ behavior, current reachable native owner, exact write set and dirty overlap.
 The human supplies project scope and baseline under `docs/PROJECT_SCOPE.md`;
 this toolkit defines no private modules, contracts or active stages. Apply
 `xray-code-analysis` before shared/exported Go or responsibility moves.
-Record hooks/state/locks/interfaces/dependencies, actual removal, validation and
-stop conditions; no target/minimum/expected production-line ranges.
+Identify the affected ownership, interfaces and observed behavior. Choose
+validation suited to the change. Use `xray-upstream-direction` and
+`xray-upstream-authoring` when the native consumer or a shared Xray boundary
+depends on an upstream decision.
 
 Compare native reuse, the smallest stock-local change and evidence-only scenarios.
 Preserve native errors, cancellation/custody, batching/fast paths, packet

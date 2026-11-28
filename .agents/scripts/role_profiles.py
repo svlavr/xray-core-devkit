@@ -16,6 +16,26 @@ PRESET_ROLES = {'native-write-fix': 'mu_go_worker', 'native-accounting-review': 
 PRESET_KINDS = {'native-write-fix': ['implement'], 'native-accounting-review': ['review'], 'delivery-evidence-review': ['review'], 'tool-update-evidence': ['review', 'explore'], 'existing-writer-solution': ['review', 'explore']}
 
 
+DEFAULT_WORKER_MODELS = {'ordinary': 'gpt-6.2-sol', 'explore': 'gpt-6-luna', 'deep': 'gpt-6.2-astra'}
+
+
+def role_tier(name):
+    return {'mu_explorer': 'explore', 'mu_deep_reviewer': 'deep'}.get(name, 'ordinary')
+
+
+def require_model_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}', value):
+        raise ValueError('Expected a Codex model identifier')
+    return value
+
+
+def checked_model_overrides(value):
+    if not isinstance(value, dict) or set(value) - DEFAULT_WORKER_MODELS.keys():
+        raise ValueError('Unsupported worker model configuration')
+    return {tier: require_model_id(model) for tier, model in value.items()}
+
+
+
 def canonical_hash(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode('utf-8')).hexdigest()
 
@@ -73,8 +93,8 @@ def select_profile(name,root=None,*,task=None):
     return profile
 
 
-def override_root(value):
-    """Read a CLI override's TOML key independently of its possibly bare string value."""
+def override_key_shape(value):
+    """Parse only the TOML assignment key with a boolean leaf."""
     quote=None;escaped=False
     for index,character in enumerate(value):
         if escaped:
@@ -88,10 +108,15 @@ def override_root(value):
         elif character=='=':
             key=value[:index].strip()
             try:
-                return next(iter(tomllib.loads(key+' = false')))
-            except (tomllib.TOMLDecodeError,StopIteration) as error:
+                return tomllib.loads(key+' = false')
+            except tomllib.TOMLDecodeError as error:
                 raise ValueError('Invalid CLI configuration key: '+key) from error
-    return None
+    return {}
+
+
+def override_root(value):
+    """Read the root key independently of the supplied value."""
+    return next(iter(override_key_shape(value)), None)
 
 
 def feature_reductions(features):
@@ -144,15 +169,18 @@ def list_profiles(root=None):
     return [load_profile(name, root) for name in sorted(MANAGED_ROLES)]
 
 
-def configuration_args(profile):
+def configuration_args(profile, model_override=None):
     """Apply only executable competency settings; permissions and tools stay inherited."""
     if profile.get('effort')!='high':raise ValueError('Selected competency effort must remain high')
     if profile.get('preset'):
         if profile.get('model')!='gpt-6.1-terra' or profile.get('selection_sha256')!=selection_hash(profile):
             raise ValueError('Selected model preset identity changed')
-    elif profile.get('model') not in {'gpt-6.1-sol','gpt-6-luna','gpt-6-astra'}:
+    elif profile.get('model') not in {'gpt-6.2-sol','gpt-6-luna','gpt-6.2-astra'}:
         raise ValueError('A non-default model requires an approved preset')
-    settings = {'model': profile['model'], 'model_reasoning_effort': profile['effort'],
+    model = profile['model']
+    if model_override is not None and not profile.get('preset'):
+        model = require_model_id(model_override)
+    settings = {'model': model, 'model_reasoning_effort': profile['effort'],
                 'developer_instructions': profile['developer_instructions'], 'agents.enabled': False}
     settings.update({'features.' + name: value for name, value in feature_reductions(profile.get('features', {})).items()})
     return [argument for key, value in settings.items() for argument in ('-c', key + '=' + json.dumps(value,ensure_ascii=False))]

@@ -5,9 +5,11 @@ description: Deliver a new or changed Core capability through its real consumer,
 
 # Deliver the requested behavior
 
-Apply `xray-fork-implement` and the human-supplied task authority in
-`docs/PROJECT_SCOPE.md`. Establish the requested
-outcomes and actual consumer before selecting machinery. Keep a concise account
+Use `xray-upstream-pr` for public contributions and `xray-fork-implement` for
+authorized changes in a selected fork. Establish the requested outcome,
+actual consumer and accepted scope before selecting machinery. Use
+`xray-upstream-direction` and `xray-upstream-authoring` when the changed
+ownership, runtime, config or peer behavior makes that evidence relevant. Keep a concise account
 of what is delivered, revised with reasons, or blocked; use the existing task
 record rather than inventing a ledger for every edit. Requirements are testable
 assumptions and can be revised on evidence. Explain material changes, obtain a

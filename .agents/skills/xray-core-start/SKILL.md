@@ -5,22 +5,31 @@ description: Initialize the explicitly selected Xray Core workspace and report e
 
 # Selected source startup
 
-Read the current root's `AGENTS.md`, applicable `AGENTS.override.md`,
-`.agents/CODEX_PACK.md`, the human's accepted task/contract and, for an installed
-source checkout, ignored `.local/workspace/context.json`. Select the source-startup
-and accounting sections of `docs/WORKFLOW.md` and scope inputs in
-`docs/PROJECT_SCOPE.md` as needed; do not load all workflow references by default. Run `python .agents/scripts/check_core.py`
-from that source root after workspace setup; it requires the Xray Go module.
-For toolkit-only maintenance, work from the DevKit root containing `devkit.py`
-and use `python devkit.py verify`, `python audit.py` and
-`python .agents/scripts/workspace.py validate`. These checks inspect the
-distribution and role/skill inventory; they establish no source/runtime readiness.
+Read the selected source's `AGENTS.md` and applicable overrides, the DevKit’s
+`.agents/CODEX_PACK.md`, and the human’s accepted task. With standalone DevKit,
+configure the host once in its directory and select the source at launch:
+
+```powershell
+python .agents/scripts/session.py --source D:/Work/Xray-pr --source-info
+python .agents/scripts/session.py --source D:/Work/Xray-pr --
+```
+
+Verify source root, branch, revision, dirty state and the actual Go MCP
+workspace before using analysis. Read scripts and skills from the DevKit root.
+Run source commands and tests in the chosen Xray directory. A previously
+installed checkout can run its existing `check_core.py` after workspace setup.
+
+For toolkit maintenance, use the DevKit root containing `devkit.py`.
+`python devkit.py verify`, `python audit.py` and
+`python .agents/scripts/workspace.py validate` inspect the distribution and
+catalog. Use `docs/PROJECT_SCOPE.md` and `docs/WORKFLOW.md` when the source
+contract or accounting applies.
 
 An external worker with owner-generated `.local/workspace/worker.json` instead
 verifies its recorded root/base/local queue and actual Go MCP workspace. It
 never inherits the integrator's checkpoint/publication authority. Skills and
-roles are edited in the selected checkout; setup generates ignored host config,
-not a second editable tool copy or an automatic connection to another project.
+roles live in the DevKit root. Setup generates local host configuration.
+Source worktrees use that toolkit via their explicit source selection.
 
 Report cwd, branch/HEAD, adopted official pin, actual remotes, expected-branch
 policy, authorized publication boundary and dirty paths. Startup checks local

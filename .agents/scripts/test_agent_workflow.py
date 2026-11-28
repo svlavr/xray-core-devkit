@@ -31,20 +31,20 @@ class AgentWorkflowTests(unittest.TestCase):
         self.assertTrue(NEW_ROLES <= workspace.MANAGED_ROLES)
         self.assertTrue(NEW_SKILLS <= workspace.MANAGED_SKILLS)
         result = workspace.validate()
-        self.assertEqual((result['roles'], result['skills']), (19, 18))
+        self.assertEqual((result['roles'], result['skills']), (21, 23))
         config = tomllib.loads(workspace.configuration('python'))
         self.assertNotIn('model', config)
         self.assertNotIn('model_reasoning_effort', config)
         self.assertNotIn('sandbox_mode', config)
         self.assertNotIn('approval_policy', config)
         self.assertEqual(config['agents']['max_concurrent_threads_per_session'], 23)
-        self.assertEqual(config['agents']['default_subagent_model'], 'gpt-6.1-sol')
+        self.assertEqual(config['agents']['default_subagent_model'], 'gpt-6.2-sol')
         self.assertNotIn('exa_public_research', config['mcp_servers'])
         for name in NEW_ROLES:
             self.assertEqual(config['agents'][name]['config_file'], 'agents/' + name + '.toml')
             role = tomllib.loads((workspace.ROOT / '.codex/agents' / (name + '.toml')).read_text(encoding='utf-8'))
             self.assertEqual((role['model'], role['model_reasoning_effort'], role['sandbox_mode']),
-                             ('gpt-6.1-sol', 'high', 'read-only'))
+                             ('gpt-6.2-sol', 'high', 'read-only'))
             self.assertFalse(role['agents']['enabled'])
             self.assertTrue(role['developer_instructions'].lstrip().startswith(WORKER_INSTRUCTIONS))
             self.assertIn('parent session sandbox and approvals determine actual access', role['developer_instructions'])
@@ -61,7 +61,7 @@ class AgentWorkflowTests(unittest.TestCase):
                     workspace.validate()
 
     def test_new_roles_cannot_drift_model_or_enable_nesting(self):
-        for old, new, error in [('model = "gpt-6.1-sol"', 'model = "gpt-6-astra"', 'Role policy mismatch'),
+        for old, new, error in [('model = "gpt-6.2-sol"', 'model = "gpt-6.2-astra"', 'Role policy mismatch'),
                                 ('enabled = false', 'enabled = true', 'Nested native agents')]:
             with self.subTest(change=new), tempfile.TemporaryDirectory() as directory:
                 root = Path(directory)
@@ -89,9 +89,9 @@ class AgentWorkflowTests(unittest.TestCase):
         for name in NEW_ROLES:
             route = select_route({'kind': 'review', 'body': 'Assigned competency: ' + name})
             self.assertEqual((route['action'], route['route'], route['model'], route['effort']),
-                             ('DISPATCH', 'review', 'gpt-6.1-sol', 'high'))
+                             ('DISPATCH', 'review', 'gpt-6.2-sol', 'high'))
         route = select_route({'kind': 'implement', 'body': 'mu_go_worker: explicit experimenter mode'})
-        self.assertEqual((route['route'], route['model'], route['effort']), ('implement', 'gpt-6.1-sol', 'high'))
+        self.assertEqual((route['route'], route['model'], route['effort']), ('implement', 'gpt-6.2-sol', 'high'))
         missing = select_route({'kind': 'review', 'blocker': 'missing_input', 'body': 'mu_innovator'})
         self.assertEqual(missing['action'], 'NEEDS_CONTEXT')
 

@@ -186,9 +186,9 @@ def bound_launch(task, path, expected, argv):
     store_ref=launch.get('store_ref','city')
     if store_ref!=trigger_store(task) or (launch['mode']=='implement')!=(store_ref=='rig:mu-core'):
         raise RuntimeError('Frozen launch differs from native assigned bead store')
-    if assignment['model'] == 'gpt-6-astra':
+    if assignment['model'] == 'gpt-6.2-astra':
         gate = launch['escalation']
-        if (assignment.get('role') not in (None, 'mu_deep_reviewer') or gate.get('previous_model') != 'gpt-6.1-sol'
+        if (assignment.get('role') not in (None, 'mu_deep_reviewer') or gate.get('previous_model') != 'gpt-6.2-sol'
                 or gate.get('blocker') != 'unresolved_technical' or not gate.get('discriminator') or not gate.get('evidence')):
             raise RuntimeError('Astra launch lacks the bounded Sol discriminator evidence')
     item = entry_for(task); meta = item.get('metadata', {})
@@ -308,7 +308,7 @@ def bound_launch(task, path, expected, argv):
                    transient=transient, pass_fds=pass_fds).returncode
     # Native pool capacity is the first gate. Keep the existing one-Astra rule
     # through process exit, including after the bead has closed.
-    if profile['model'] == 'gpt-6-astra':
+    if profile['model'] == 'gpt-6.2-astra':
         import fcntl
         with (Path(os.environ['GC_CITY']) / '.gc/mu-deep.lock').open('a') as handle:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)

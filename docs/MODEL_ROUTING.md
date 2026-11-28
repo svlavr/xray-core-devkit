@@ -7,10 +7,12 @@ or a sequence of retries through different models.
 
 ## Defaults and bounded alternatives
 
-The maintained catalog stays at nineteen roles and eighteen skills. Default
-roles use High: seventeen Sol 6.1 roles, one Luna explorer and one Astra adviser.
-The parent model remains the human's choice. Native custom types retain these
-declared defaults; alternate presets use the bound CLI or external route.
+The maintained catalog stays at 21 roles and 23 skills. Default
+roles use High: nineteen Sol 6.2 roles, one Luna explorer and one Astra adviser.
+The parent model remains the user's choice. Native and directly executed roles
+read the saved model selections. The three tiers can use model IDs available
+to the user's account. Initial bounded presets use their pinned models via the
+bound CLI or external route. [Set the worker, explorer or deep model](CONFIGURATION.md#roles-and-optional-tools)
 
 `.agents/orchestration/model-presets.json` defines five Terra 6.1 High initial
 assignments on existing roles:
@@ -53,10 +55,10 @@ no cross-owner scope. For example, after supplying the exact source/contract:
 }
 ```
 
-Save the completed packet under `.local/`. From the configured source checkout:
+Save the completed packet under `.local/`. From the configured DevKit directory:
 
 ```powershell
-python .agents/scripts/session.py --role mu_reviewer --task .local/writer-review.json --exec --json "Read .local/writer-review.json and inspect only its assigned source and contract"
+python .agents/scripts/session.py --source $target --role mu_reviewer --task .local/writer-review.json --exec --json "Read .local/writer-review.json and inspect only its assigned source and contract"
 ```
 
 `--task` supplies routing metadata; the direct CLI prompt tells the worker which
@@ -82,7 +84,7 @@ Luna or Terra returns a concrete unresolved scope/evidence boundary to main;
 there is no automatic cheaper-model ladder. Missing files, account access,
 environment or unrun validation require context, not a stronger model.
 Only a named technical discriminator still unresolved after Sol, with prior Sol
-evidence, can enter the single Astra High adviser. Select `mu_deep_reviewer`
+evidence, can enter the single Astra 6.2 High adviser. Select `mu_deep_reviewer`
 explicitly and retain the existing discriminator/evidence gate. Do not repeat
 an unchanged Astra inquiry; return ordinary implementation to its scoped owner.
 
@@ -93,9 +95,7 @@ jobs and uncollected results. A modified packet is a new assignment, not recover
 
 Native configuration/MCP checks, authenticated model runs, accepted task outcomes
 and general model quality are separate evidence. Qualify concrete consumers and
-meaningful invalid controls before expanding a preset's scope. All models retain
-the configured context/compaction policy; model selection grants no additional
-permissions or tools.
+meaningful invalid controls before expanding a preset's scope. The bundled models use the configured context policy. Custom model selections use Codex defaults. Model selection grants no additional permissions or tools.
 
 ## Interrupted calls
 

@@ -27,11 +27,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=pathlib.Path, required=True)
     parser.add_argument("--root", "--repo", dest="root", type=pathlib.Path, required=True)
+    parser.add_argument("--transient", type=pathlib.Path, help="Use the launcher-owned scratch directory")
     args = parser.parse_args(argv)
     binary, root = args.binary.resolve(), args.root.resolve()
     if not binary.is_file() or not (root / "go.mod").is_file():
         parser.error("Expected an installed gopls and an explicit Go module root")
-    transient = root / ".local/host/transient"
+    transient = args.transient or root / ".local/host/transient"
     env = {**os.environ, "GOWORK": "off"}
     version = run([str(binary), "version"], transient=transient, capture_output=True,
         check=True, text=True, encoding="utf-8", timeout=10, env=env,

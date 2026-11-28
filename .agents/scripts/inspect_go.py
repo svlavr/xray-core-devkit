@@ -10,7 +10,8 @@ import time
 import uuid
 
 from package_map import build_environment, git, source_fingerprint
-from resource_guard import run
+from resource_guard import TRANSIENT, run
+from source_checkout import validate_source_checkout
 
 SCRIPTS = Path(__file__).resolve().parent
 
@@ -43,7 +44,7 @@ def main(argv=None):
     parser.add_argument("--tags", default="")
     parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
-    repo = args.repo.resolve()
+    repo = validate_source_checkout(args.repo, binary=os.environ.get("XRAY_ANALYSIS_GIT"))
     target = (repo / args.file).resolve()
     if not (repo / "go.mod").is_file() or not target.is_relative_to(repo) or target.suffix != ".go" or not target.is_file():
         parser.error("Target must be an existing Go file inside the selected module root")
@@ -56,8 +57,8 @@ def main(argv=None):
     tools = tools.resolve()
     binary = tools / "bin" / ("gopls.exe" if os.name == "nt" else "gopls")
     ast = tools / "bin" / ("ast-grep.exe" if os.name == "nt" else "ast-grep")
-    if not binary.is_file() or not ast.is_file():
-        raise RuntimeError("Configured analysis_tools is missing gopls or ast-grep")
+    if not binary.is_file():
+        raise RuntimeError("Configured analysis tools are missing gopls")
     before, fingerprint = git(repo, "rev-parse", "HEAD"), source_fingerprint(repo)
     out = args.out or tools / "inspections" / before[:8] / (uuid.uuid4().hex[:8] + "-" + target.stem)
     if out.exists() and any(out.iterdir()):
@@ -70,10 +71,11 @@ def main(argv=None):
     call_file.write_text(json.dumps(calls, indent=2), encoding="utf-8")
     env = build_environment(args.platform, args.tags)
     started = time.perf_counter()
-    adapter = [str(SCRIPTS / "go_mcp.py"), "--binary", str(binary), "--repo", str(repo)]
+    adapter = [str(SCRIPTS / "go_mcp.py"), "--binary", str(binary), "--repo", str(repo),
+               "--transient", str(TRANSIENT)]
     probe = run([sys.executable, str(SCRIPTS / "mcp_probe.py"), "--exe", sys.executable,
         "--cwd", str(repo), "--out", str(out / "raw"), "--calls", str(call_file), "--args", *adapter],
-        env=env, transient=repo / ".local/host/transient", capture_output=True, text=True, encoding="utf-8", timeout=180)
+        env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
     (out / "probe.log").write_text(probe.stdout + "\n" + probe.stderr, encoding="utf-8")
     if probe.returncode:
         raise RuntimeError("gopls probe failed; see " + str(out / "probe.log"))
@@ -86,16 +88,20 @@ def main(argv=None):
     if not workspace_matches(responses[0], repo):
         raise RuntimeError("UNKNOWN_WORKSPACE: go_workspace did not confirm the selected root; inspect raw evidence")
     locations = parse_references(responses[1])
-    outline = run([str(ast), "outline", str(target), "--items", "all", "--view", "expanded", "--json=compact"],
-        env=env, transient=repo / ".local/host/transient", capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
-    (out / "outline.json").write_text(outline.stdout, encoding="utf-8")
+    outline_file = None
+    if ast.is_file():
+        outline = run([str(ast), "outline", str(target), "--items", "all", "--view", "expanded", "--json=compact"],
+            env=env, capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
+        output = out / "outline.json"
+        output.write_text(outline.stdout, encoding="utf-8")
+        outline_file = str(output)
     after, after_hash = git(repo, "rev-parse", "HEAD"), source_fingerprint(repo)
     report = {"status": "CONSISTENT" if (before, fingerprint) == (after, after_hash) else "SOURCE_CHANGED",
         "repo": str(repo), "source_sha": before, "source_fingerprint": fingerprint, "platform": args.platform,
         "build_environment": {key: env[key] for key in ("GOOS", "GOARCH", "CGO_ENABLED", "GOWORK", "GOFLAGS")},
         "saved_files_only": True, "workspace_verified": True, "target": {"file": str(target), "symbol": args.symbol},
         "semantic_references": {"count": len(locations), "include_declarations": True, "locations": locations},
-        "outline_file": str(out / "outline.json"), "file_context": str(out / "raw/2-go_file_context.json"),
+        "outline_file": outline_file, "file_context": str(out / "raw/2-go_file_context.json"),
         "raw_dir": str(out / "raw"), "seconds": round(time.perf_counter() - started, 3),
         "limitations": ["Build-scoped semantic references; not runtime reachability.",
             "Outline is syntactic and alpha; not type or dependency resolution.",

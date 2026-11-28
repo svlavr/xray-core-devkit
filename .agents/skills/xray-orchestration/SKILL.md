@@ -6,10 +6,9 @@ description: Start independent Xray Core research and analysis lanes in parallel
 # Xray orchestration
 
 Use English for every internal assignment, worker message/result, queue comment,
-handoff and tool query. The primary coordinator alone translates direct replies
-to the human into Russian. Pass concise English task packets without duplicating
-Russian history; preserve verbatim evidence and product localization. The native
-role and generated external guidance enforce this prompt boundary.
+handoff and tool query. The primary coordinator replies to the human in their
+requested language. Pass concise English task packets with verbatim evidence
+and localized product strings preserved.
 
 The explicitly selected Windows checkout owns final integration and authorized
 publication. Read `docs/PROJECT_SCOPE.md`, `docs/WORKFLOW.md`, the accepted task
@@ -29,10 +28,15 @@ launcher checks distribution settings and the current mount inventory.
 
 Read `session.py --list-roles` and select the competency from its actual
 description. Use an advertised native type when available. An existing session
-without native admission can run `session.py --role <name> --exec ...`; report
+without native admission can run `session.py --source <checkout> --role <name> --exec ...`; report
 CLI profile execution separately from native custom-type admission. The ordinary
 no-role launcher preserves the user's parent model. Do not ask for a restart,
 model choice or repeated routine authorization merely to execute a known role.
+
+Give every writer and reviewer the selected source workdir, branch and base
+revision, the accepted task, and its owned paths or read scope. Have each source
+tool open that working tree. For review of a candidate, identify the dirty
+overlay or supplied patch as well as the base.
 
 For external packets set `role` explicitly; a role name in `body` or a model pool
 name does not load its instructions. Optional `skills` adds actual installed
@@ -67,7 +71,7 @@ hypotheses use common meaningful acceptance, not votes; workflow/algorithm
 comparisons use `mu_agent_evaluator` under `xray-agent-evaluation`. Advisory
 external packets use `kind=review` with the selected `role` and scoped body;
 experiment execution uses `kind=implement`. These reuse existing pools and
-Sol 6.1 high routing, without a new scheduler or fixed team/idea/finding quota.
+Sol 6.2 high routing, without a new scheduler or fixed team/idea/finding quota.
 
 Runtime ready outputs can include scoped protocol interoperability, lifecycle
 transition/wait-graph analysis, reachable trust-to-sink security, selected

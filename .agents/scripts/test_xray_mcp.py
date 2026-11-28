@@ -53,11 +53,13 @@ for line in sys.stdin:
         adapter.write_text("import os,time,pathlib;pathlib.Path("+repr(str(self.root/'adapter-pid'))+").write_text(str(os.getpid()));time.sleep(60)")
         launcher=self.root/'launcher.py'
         launcher.write_text('''import sys,os,time,pathlib,json,subprocess
-sys.path.insert(0,SCRIPTS)
+sys.path.insert(0,__FIXTURE_SCRIPT_DIR__)
 import xray_mcp as gateway
 from resource_guard import check_cancelled,run
 root=pathlib.Path(__ROOT__)
-gateway.ROOT=root;gateway.TOOLS=root;gateway.node_executable=lambda:sys.executable
+gateway.analysis.select_checkout=lambda args,parser:root
+gateway.analysis.TOOLS=root;gateway.analysis.SCRIPTS=root/'.agents/scripts'
+gateway.node_executable=lambda:sys.executable
 gateway.cache_root=lambda:root/'cache'
 gateway.STARTUP_SECONDS=BUDGET
 gateway.REQUEST_SECONDS=__QUEUE_TIMEOUT__
@@ -95,7 +97,7 @@ def refresh(deadline=None,cancelled=None,**kwargs):
  raise RuntimeError('cancel was not delivered')
 gateway.source_state=source;gateway.graph_status=status;gateway.refresh_graph=refresh
 gateway.main(['gopls' if MODE=='gopls' else 'gitnexus','--graph-prepare-seconds','__PREP_LIMIT__'])
-'''.replace('SCRIPTS',repr(str(Path(guard.__file__).parent)))
+'''.replace('__FIXTURE_SCRIPT_DIR__',repr(str(Path(guard.__file__).parent)))
             .replace('__ROOT__',repr(str(self.root)))
             .replace('BUDGET',repr(budget)).replace('SOURCE_DELAY',repr(delay))
             .replace('__QUEUE_TIMEOUT__',repr(queue_budget)).replace('__RETIRE_TIMEOUT__',repr(retire))
@@ -145,7 +147,9 @@ gateway.main(['gopls' if MODE=='gopls' else 'gitnexus','--graph-prepare-seconds'
 
     def test_cold_ticket_wait_delivers_original_query_and_reuses_backend(self):
         self.launch(mode='cold',prep_delay=.5);self.initialize()
-        original={'search_query':'exact original Dispatch','limit':3}
+        original={'search_query':'exact original Dispatch','limit':3,'repo':str(self.root)}
+        foreign=self.call(10,'query',{**original,'repo':'different-checkout'})
+        self.assertEqual(foreign['error']['code'],-32602)
         pending=self.call(2,'query',original)['result']['structuredContent']
         self.assertEqual(pending['status'],'PREPARING')
         self.assertEqual(pending['original_call'],{'name':'query','arguments':original})
@@ -157,7 +161,8 @@ gateway.main(['gopls' if MODE=='gopls' else 'gitnexus','--graph-prepare-seconds'
         self.assertIn('xray_provenance',result['result']['content'][-1]['text'])
         calls=[json.loads(line) for line in (self.root/'backend-calls').read_text().splitlines()]
         executed=[call for call in calls if call.get('method')=='tools/call']
-        self.assertEqual([call['params'] for call in executed],[{'name':'query','arguments':original}])
+        self.assertEqual([call['params'] for call in executed],
+                         [{'name':'query','arguments':{'search_query':original['search_query'],'limit':3}}])
         repeated=self.call(5,'graph_wait',{'ticket':pending['ticket'],'timeout_seconds':0})
         self.assertEqual(repeated['result']['content'][:-1],result['result']['content'])
         self.assertTrue(json.loads(repeated['result']['content'][-1]['text'])['xray_ticket']['historical'])

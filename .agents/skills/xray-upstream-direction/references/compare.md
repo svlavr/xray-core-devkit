@@ -1,0 +1,9 @@
+# Comparing candidates or PR boundaries
+
+Use the [current direction](../SKILL.md) and the accepted behavior as comparison inputs. Fit this step into an existing `xray-design-exploration` assignment when one is already under way. A clear local fix has one implementation path and can proceed through ordinary verification.
+
+Pin a common source revision, real consumer and compatibility envelope. Reuse the existing consumer traces and experiment receipts for each viable candidate, including the current path. Trace only the unresolved difference when the alternatives are already specified. Locate the first user-observable difference. Compare the same input and failure control. For a performance decision, match the selected path, workload and measurement boundary. Preserve the behavior that makes the measurement meaningful.
+
+Use [ownership and migration precedent](../../xray-rprx-review/SKILL.md) or [protocol and integration precedent](../../xray-fangliding-review/SKILL.md) where it explains the disputed choice. Check the actual source and later changes before applying it. Record the deciding observation in the current task alongside any material unknown. Route a necessary unresolved technical question to the coordinator for `xray-decision-experiment` when an authorized observation can decide it.
+
+Recommend the simplest complete option that satisfies the accepted outcome. When PR packaging is in scope, weigh integration dependencies against the cost of separate review and rollout. An independently verifiable outcome makes a split possible; the task and consumers determine whether it is useful. Give the recommendation, what would change it, and any product choice the human must settle. Proposal or read-only scope ends at that decision record. Stable implementation approval follows the coordinator's independent review route.

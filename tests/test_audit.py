@@ -36,6 +36,15 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(result['findings'][0]['kind'], 'personal-profile-path')
         self.assertNotIn('synthetic-user', json.dumps(result))
 
+    def test_unshipped_project_guidance_is_reported(self):
+        result = self.check('docs/SETUP.md', 'Read ' + '.private' + '/docs/project.md.')
+        self.assertIn('private-project-input', [f['kind'] for f in result['findings']])
+
+    def test_local_guide_links_must_exist_in_the_distribution(self):
+        self.assertEqual(self.check('docs/guide.md', '[here](guide.md#setup)')['status'], 'PASS')
+        result = self.check('docs/guide.md', '[translation](zh-CN/GUIDE.md)')
+        self.assertEqual(result['findings'][0]['kind'], 'missing-distribution-link')
+
 
 if __name__ == '__main__':
     unittest.main()

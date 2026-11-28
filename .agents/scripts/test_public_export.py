@@ -7,6 +7,7 @@ from unittest.mock import patch
 import uuid
 import tempfile
 import subprocess
+import sys
 
 import public_export as export
 
@@ -239,7 +240,8 @@ class GitObjectTests(unittest.TestCase):
         export.run('config', 'core.autocrlf', 'false')
         export.run('config', 'core.hooksPath', str(cls.root / 'empty-hooks'))
         (cls.root / 'main.go').write_text('package main\n', encoding='utf-8')
-        export.run('add', 'main.go')
+        (cls.root / 'go.mod').write_text('module github.com/xtls/xray-core\n', encoding='utf-8')
+        export.run('add', 'main.go', 'go.mod')
         export.run('commit', '-qm', 'Synthetic anchor')
         cls.head = export.run('rev-parse', 'HEAD').decode().strip()
         cls.anchor = cls.head
@@ -280,6 +282,21 @@ class GitObjectTests(unittest.TestCase):
         selected = export.validate_candidate(self.receipt, self.source)
         self.assertEqual(selected, self.original)
         self.assertEqual(export.run('rev-parse', self.anchor + '^{tree}').decode().strip(), self.public_tree)
+
+    def test_scoped_cli_verifies_external_receipt_and_blocks_unconfigured_export(self):
+        path = self.root / '.local/verify-external.json'
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(self.receipt), encoding='utf-8')
+        script = Path(__file__).with_name('public_export.py')
+        command = [sys.executable, '-B', str(script), '--repo', str(self.root)]
+        options = {'cwd': script.parent, 'capture_output': True, 'text': True, 'timeout': 20}
+        result = subprocess.run(command + ['verify', str(path)], check=True, **options)
+        verified = json.loads(result.stdout)
+        self.assertEqual((verified['status'], Path(verified['repo']), verified['public_sha']),
+                         ('VERIFIED', self.root, self.receipt['public_sha']))
+        result = subprocess.run(command + ['prepare', '--message', 'No policy'], **options)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('Explicit filtered-export-only project policy is required', result.stderr)
 
     def test_public_tree_with_private_parent_is_rejected(self):
         bad = export.run('commit-tree', self.public_tree, '-p', self.source, '-m', 'test forbidden ancestry').decode().strip()

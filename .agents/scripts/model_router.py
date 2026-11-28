@@ -5,8 +5,8 @@ from pathlib import Path
 POLICY = Path(__file__).resolve().parents[1] / 'orchestration/models.json'
 
 
-def resolve_assignment(task, root=None):
-    from role_profiles import select_profile
+def resolve_assignment(task, root=None, *, host_models=None):
+    from role_profiles import checked_model_overrides, select_profile
     policy_path = Path(root) / '.agents/orchestration/models.json' if root is not None else POLICY
     policy=json.loads(policy_path.read_text(encoding='utf-8'))
     # Resolve before even returning NEEDS_CONTEXT so unknown identities never pass admission.
@@ -19,20 +19,34 @@ def resolve_assignment(task, root=None):
         raise ValueError('Choose a work kind: explore, implement, review, or deep')
     if task.get('blocker') in ('missing_input','access','environment','validation_not_run'):
         return {'action':'NEEDS_CONTEXT','reason':task['blocker']}
-    previous=task.get('previous_model')
-    unresolved=task.get('blocker')=='unresolved_technical'
-    if previous in ('gpt-6-luna','gpt-6.1-terra') and unresolved:
-        return {'action':'NEEDS_CONTEXT','reason':'Return bounded unresolved scope and observed evidence to the coordinator; no automatic model ladder',
-                'previous_model':previous,'scope':task.get('discriminator') or task.get('scope'), 'evidence':task.get('evidence',[])}
+    overrides = checked_model_overrides({} if host_models is None else host_models)
+    ordinary_model = overrides.get('ordinary', policy['review']['model'])
+    explore_model = overrides.get('explore', policy['explore']['model'])
+    deep_model = overrides.get('deep', policy['deep']['model'])
+    previous = task.get('previous_model')
+    unresolved = task.get('blocker') == 'unresolved_technical'
+    explicit_deep = kind == 'deep' or bool(profile and profile['role'] == 'mu_deep_reviewer')
+    # A host can choose one model for multiple tiers. In that case require an
+    # explicit deep route before treating the shared name as an ordinary attempt.
+    ordinary_attempt = previous == ordinary_model and (
+        explicit_deep or previous not in (explore_model, deep_model, 'gpt-6.1-terra')
+    )
     if profile and profile.get('preset') and previous is not None:
         raise ValueError('A model preset is an initial semantic selection, not an automatic retry or escalation')
-    if previous=='gpt-6-astra' and unresolved:
-        return {'action':'NEEDS_CONTEXT','reason':'Astra already examined this discriminator; obtain new evidence instead of repeating it'}
-    if (profile and profile['role']=='mu_deep_reviewer') or kind=='deep' or (previous=='gpt-6.1-sol' and unresolved):
-        if not unresolved or previous!='gpt-6.1-sol' or not task.get('discriminator') or not task.get('evidence'):
-            raise ValueError('Astra requires a named unresolved discriminator and evidence from a Sol 6.1 attempt')
-        if profile and profile['role']!='mu_deep_reviewer':
-            raise ValueError('Select mu_deep_reviewer explicitly for a named-role Astra escalation')
+    if unresolved and not ordinary_attempt:
+        if previous in (explore_model, 'gpt-6.1-terra'):
+            return {'action':'NEEDS_CONTEXT',
+                    'reason':'Return bounded unresolved scope and observed evidence to the coordinator; no automatic model ladder',
+                    'previous_model':previous,'scope':task.get('discriminator') or task.get('scope'),
+                    'evidence':task.get('evidence',[])}
+        if previous == deep_model:
+            return {'action':'NEEDS_CONTEXT',
+                    'reason':'The deep reviewer already examined this discriminator; obtain new evidence instead of repeating it'}
+    if explicit_deep or ordinary_attempt and unresolved:
+        if not unresolved or not ordinary_attempt or not task.get('discriminator') or not task.get('evidence'):
+            raise ValueError('Deep review requires a named unresolved discriminator and evidence from the ordinary worker model')
+        if profile and profile['role'] != 'mu_deep_reviewer':
+            raise ValueError('Select mu_deep_reviewer explicitly for a named-role deep escalation')
         route='deep'
     elif profile:
         if profile['model']==policy['explore']['model']:
@@ -58,7 +72,7 @@ def validate_models(config):
     policy=json.loads(POLICY.read_text())
     default=config.get('providers',{}).get(config.get('workspace',{}).get('provider'),{}).get('option_defaults',{})
     if default.get('model')!=policy['implement']['model'] or default.get('effort')!='high':
-        raise RuntimeError('Worker default must be explicit Sol 6.1 High, never inherited Astra')
+        raise RuntimeError('Worker default must be explicit Sol 6.2 High, never inherited Astra')
     deep_count=0
     for agent in config.get('agent',[]):
         if agent.get('start_command'):
@@ -71,10 +85,10 @@ def validate_models(config):
         model=options.get('model');effort=options.get('effort')
         if model not in {r['model'] for r in policy.values()} or effort!='high':
             raise RuntimeError('Unpinned/unsupported agent model or effort: '+agent['name'])
-        if model=='gpt-6-astra' and (agent['name']!='mu-deep' or agent.get('dir')
+        if model=='gpt-6.2-astra' and (agent['name']!='mu-deep' or agent.get('dir')
                                    or agent.get('max_active_sessions')!=1):
             raise RuntimeError('Astra may only run in the single city-scoped mu-deep pool')
-        if model=='gpt-6-astra':
+        if model=='gpt-6.2-astra':
             deep_count+=1
             if deep_count>1:
                 raise RuntimeError('Only one city-scoped Astra pool is permitted')

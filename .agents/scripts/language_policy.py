@@ -1,17 +1,34 @@
-"""Prompt-controlled English internals and Russian primary human replies."""
+"""Language guidance for coordinator and worker messages."""
+
+CHAT_LANGUAGES = ('auto', 'en', 'ru', 'zh-CN')
+COORDINATOR_REPLY = {
+    'auto': 'Follow the language of the user’s request.',
+    'en': 'Use English by default.',
+    'ru': 'Use Russian by default.',
+    'zh-CN': 'Use Simplified Chinese by default.',
+}
 
 WORKER_INSTRUCTIONS = (
-    'Internal working language: English. Use English for analysis and reasoning summaries, '
-    'all agent/coordinator messages, task/tool text, reports, handoffs, queue comments and commit messages. '
-    'You are an internal worker; Russian human-chat rules apply only to the primary coordinator. '
-    'Preserve verbatim evidence, identifiers, paths, localized product strings and literal quotations.'
+    'Working language: English for task and tool text, agent/coordinator messages, '
+    'analysis summaries, reports, handoffs, queue comments and commits. '
+    'You are an internal worker. '
+    'Preserve verbatim evidence, identifiers, paths, localized product strings and quotations.'
 )
 
-PRIMARY_INSTRUCTIONS = (
-    'Internal working language: English for analysis and reasoning summaries, task/tool text, '
-    'agent messages, reports, handoffs, documentation and commit messages. '
-    'Only the primary coordinator replies directly to the human in Russian. '
-    'An agent/coordinator recipient is internal even when its message is visible in the UI. '
-    'Delegate concise English task packets without duplicating the Russian request. '
-    'Preserve verbatim evidence, identifiers, paths, localized product strings and literal quotations.'
-)
+
+def primary_instructions(language='auto'):
+    """Generate the coordinator policy for the selected direct-chat language."""
+    if language not in CHAT_LANGUAGES:
+        raise ValueError('Unsupported chat language: ' + str(language))
+    return (
+        'Working language: English for task and tool text, agent messages, analysis summaries, '
+        'reports, handoffs, project documentation and commits. '
+        'Direct replies to the user: ' + COORDINATOR_REPLY[language] +
+        ' Follow any explicit language request for a reply or deliverable. '
+        'An agent/coordinator recipient is internal even when its message is visible in the UI. '
+        'Delegate concise English task packets. Preserve verbatim evidence, identifiers, paths, '
+        'localized product strings and quotations.'
+    )
+
+
+PRIMARY_INSTRUCTIONS = primary_instructions()
