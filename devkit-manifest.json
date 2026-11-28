@@ -105,7 +105,7 @@
     ".agents/skills/xray-fork-research/SKILL.md": "7a4262c3f39f25aab27210545493527db07514bf184b325d468b578577ee037a",
     ".agents/skills/xray-fork-research/agents/openai.yaml": "62c14317786df973304b5ddd194302a5fd84acadadf8cfe10991d84cc81c1312",
     ".agents/skills/xray-fork-research/references/evidence-and-output.md": "c9627762a892d802ce7dd4f6af07f3ba076ba51e22ac6cb9498284c8a79b7d2f",
-    ".agents/skills/xray-meow-review/SKILL.md": "697aeb04ae2361ba91017722b0edf29e9c6b344d961bd6db0a27684b846902e7",
+    ".agents/skills/xray-meow-review/SKILL.md": "866ff5852e319fd02e7ae1f65544e1568fb6155b01891d404342c9bf91d5e013",
     ".agents/skills/xray-meow-review/references/decisions.md": "f0e96589155e5ccd1e4a20d2859015cd2138b337093ab6aacb180bb8b75b6894",
     ".agents/skills/xray-orchestration/SKILL.md": "1506b7003d22cf9f795118ce051213242f4fd173276ce35f631e79c6d2f17f07",
     ".agents/skills/xray-orchestration/references/parallel-batches.md": "a47ce9f8dc9ba85d7c29c74d902c8ab10e06d995f379e81acb962d006c20c3c4",
