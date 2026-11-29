@@ -36,6 +36,11 @@ services. Scope Repomix locally to the files needed for the task.
   `xray-feature-delivery`; use `xray-solution-research` when the mechanism remains
   uncertain. Compare viable designs only when a real decision remains, and run
   a deciding experiment if existing evidence cannot resolve it.
+  If a check exposes a design gap, including old work moved behind a new API,
+  main invokes `xray-solution-research` at that point. Carry the alternative,
+  its source and its deciding observation into the next assignment. At review
+  state what was tried, ruled out, or deferred under the agreed scope. Reopen
+  a deferred choice when the affected consumer or requested scope changes.
 - For shared or exported Go changes, reference tracking or removal, use
   `xray-code-analysis`. Select only the relevant compatibility or runtime
   verification mode for affected config, wire, peer, lifecycle, trust, ABI or

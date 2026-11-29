@@ -33,4 +33,12 @@ python -B .agents/skills/xray-upstream-direction/scripts/search_history.py searc
 python -B .agents/skills/xray-upstream-direction/scripts/refresh_thread.py https://github.com/XTLS/Xray-core/pull/7357
 ~~~
 
-On a cache miss choose the specific public permalink that can answer the question. Check its author, date, scope, shipped change and relevant follow-up. Where only an open proposal exists, record it as such. Keep private inputs out of public searches. [Cache and coverage](references/source-inventory.md).
+If the cache misses or no thread number is known, discover a public thread by
+symbol and behavior. For example, for a change involving vectored writes:
+
+~~~sh
+gh api -X GET search/issues -f 'q=repo:XTLS/Xray-core writev in:title,body,comments' -f per_page=5 --jq '.items[] | [.html_url,.title] | @tsv'
+~~~
+
+Open the relevant result and its linked PR or Discussion. Reuse an already
+verified statement when it settles the question. Check its author, date, scope, shipped change and relevant follow-up. Where only an open proposal exists, record it as such. Keep private inputs out of public searches. [Cache and coverage](references/source-inventory.md).

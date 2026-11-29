@@ -26,6 +26,23 @@ identifiers in public searches. Record exact refs and meaningful counterexamples
 Compare old/new versions at the real config/peer/consumer seam when adoption
 depends on compatibility.
 
+## When the first approach falls short
+
+Identify what the failed case actually rules out. If the answer is already in
+the task record, reuse it and run the discriminating check through the selected
+caller. For example, a native client that works after the outbound starts
+reading can still stall before that first read. One failed adapter does not
+establish that every direct implementation must stall.
+
+If the design or upstream position remains open, search public issues, PRs
+and their comments by the affected public symbol and the observable behavior.
+Use an author filter only if attribution matters. Follow a promising result to
+the discussion, changed caller and any material follow-up. A link in a review
+is a lead; record which approach fits this caller and why. If there is no
+applicable precedent or search is unavailable, preserve that uncertainty and
+compare plausible designs by a local control when possible. A straightforward
+fix whose cause and acceptance are already known needs no broad search.
+
 Main may parallelize independent native, external or validation-feasibility
 questions. A researcher returns the supported options and decision, with the
 consumer/build inputs, relevant ownership/costs, remaining gaps and the

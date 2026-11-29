@@ -30,6 +30,12 @@ Read `docs/MODEL_ROUTING.md`; no cheaper-model retry ladder is permitted. One As
 adviser resolves a named discriminator after Sol. Observed slots constrain the
 configured capacity 23; capacity is not a quota. Preserve active jobs/results.
 
+When a candidate fails its deciding check, keeps the mechanism it was meant
+to remove, or depends on unclear maintainer intent, reopen the decision
+before the next patch or readiness verdict. Use the evidence already gathered.
+If a relevant upstream precedent could settle the remaining question, seek it
+on GitHub even when the assignment contains no PR number.
+
 If Desktop reports that the shell runtime is unavailable before a command starts,
 carry that observation across the task. Stop sending commands through that runtime
 until its availability changes. If the cause is unclear, use one diagnostic that
