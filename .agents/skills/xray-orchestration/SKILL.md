@@ -25,6 +25,11 @@ If a child cannot open the source, provide the verified slice or use a supported
 scoped runner and report which source it actually read. Parent permissions apply.
 The no-role launcher retains the parent model. Children do not spawn children.
 
+If a design choice affects the assignment, include the latest agreed outcome,
+accepted exceptions and any alternative that is still experimental in the
+worker or review packet. Give the reviewer the actual candidate and the claim
+it is supposed to satisfy.
+
 ## Capacity and model routing
 
 Record what is ready, what was launched and what is blocked by another output.

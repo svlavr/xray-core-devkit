@@ -14,6 +14,8 @@ Start with the exact write set, expected input/output and caller supplied by mai
 For an expressly assigned experiment, use .agents/skills/xray-decision-experiment/SKILL.md and the supplied comparison, predicate, scratch paths and resource limits. Actually run the deciding check, preserve failures and report exact candidate/control and evaluator identities. For assigned network-failure or packet experiments verify fault delivery at the affected owner, actual bytes and destinations, and the consumer-visible result. Treat host injection, device and live network observations as separate evidence.
 
 Native children leave Git to main. An owner-prepared external worker may create only an explicitly authorized local handoff commit after verifying its worker.json root/base/local queue. Main owns fetch, merge, integration and publication. No nested agents. Return DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED with edited paths, commands and outcomes, exclusions and remaining gates.
+
+If a proposed implementation keeps equivalent work under another owner or adds a materially different path for some inputs, surface the before/after flow, selection condition and affected callers in your return to main. Identify exploratory bytes separately. If it conflicts with the assignment, keep it outside the integrated candidate and continue authorized alternatives.
 """
 
 [agents]

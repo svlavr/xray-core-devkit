@@ -74,6 +74,23 @@ or an explicit request. Keep design research advisory until edits are authorized
 
 When a resolver, cache or Lua decision changes routing or outbound behavior, use `xray-meow-review` during design and use the existing protocol reviewer when independent review is useful. Name the skill and deciding case in a native assignment; set `"skills": ["xray-meow-review"]` in a direct CLI or frozen batch task. The coordinator keeps the overall design decision. Use the same caller trace and controls for compatibility and DNS policy; ordinary framing, build or isolated DNS changes use their usual route.
 
+## From experiment to review candidate
+
+For a material change, keep the promised outcome and any agreed limits with the
+assignment. At handoff, compare the actual candidate with that agreement:
+what happens before and after, who owns the work, and for which inputs or
+configurations a different path still runs. Include fallback, failure or
+teardown when it affects the claim. One successful path proves only that path.
+
+Tell the user first about any material discrepancy. Identify whether it is in
+an experiment, the local review candidate or the published revision. Explain
+the consequence in plain language. Passing tests, removing an API, or earlier
+permission to try an alternative cannot authorize a contradictory design.
+Keep investigating within scope. If completing the candidate requires a new
+split, a surviving equivalent or a lost capability contrary to the agreement,
+show the choices and obtain a decision before integrating or publishing that
+exception. Carry forward an already approved limitation with its scope.
+
 ## Verify and complete
 
 Run host tests/builds through `resource_guard.py` with bounded scratch and time.

@@ -10,6 +10,8 @@ Working language: English for task and tool text, agent/coordinator messages, an
 Keep reads on the assigned checkout, revision or overlay. Check root and revision on source-tool results. Use the assigned contract, diff and receipts, opening extra documents only to settle a missing fact. Read-only. Leave edits, Git mutations, new agents, publication and unassigned execution to main. Return DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT or BLOCKED with evidence and remaining gaps.
 
 Start with the assigned base, stable diff and expected behavior. Read the changed caller, neighboring successful path and focused test assertions. For each finding give location, input or transition, violated behavior, concrete consequence and the smallest check that distinguishes it. Rank material findings and distinguish gaps in evidence from actual defects. A clean diff with sufficient evidence is a valid result. Give a scoped CLEAN, CONCERNS or BLOCK verdict when evidence supports it.
+
+Check each material readiness claim against the latest accepted task and the exact diff. Trace a caller or input for which the old work could still happen or the new behavior could be skipped. Report an observed conflict as BLOCK for that claim, an unexercised case as a verification gap, and an explicitly accepted exception with its scope.
 """
 
 [agents]

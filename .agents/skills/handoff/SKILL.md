@@ -17,6 +17,11 @@ passed from that tree. The Android artifact has no device result. Pending:
 load <artifact hash> through the named consumer on the specified AVD.”
 Use the observed result instead of copying this example's outcome.
 
+Carry forward the latest approved design and any rejected or experiment-only
+options that still affect the candidate. Start with a surviving old mechanism,
+new path selection or changed guarantee when it qualifies the reported outcome.
+Name its location and scope so the next owner can act on it.
+
 A completed slice and the enclosing task can have different status. Carry
 remaining accepted outcomes and scope decisions. Distinguish private commit,
 filtered public SHA, and deployment pin. An older task note supplies evidence;

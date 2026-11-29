@@ -30,6 +30,11 @@ Read `docs/MODEL_ROUTING.md`; no cheaper-model retry ladder is permitted. One As
 adviser resolves a named discriminator after Sol. Observed slots constrain the
 configured capacity 23; capacity is not a quota. Preserve active jobs/results.
 
+At review handoff, lead with any material difference between the latest agreed
+outcome and this candidate. State which callers still do the old work and what
+selects each materially different path. Keep an exception to an agreed design
+experimental until the user accepts it. Continue feasible in-scope alternatives.
+
 When a candidate fails its deciding check, keeps the mechanism it was meant
 to remove, or depends on unclear maintainer intent, reopen the decision
 before the next patch or readiness verdict. Use the evidence already gathered.

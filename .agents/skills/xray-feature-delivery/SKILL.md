@@ -36,6 +36,14 @@ author-derived reviewer when the upstream question adds a distinct finding.
 Use simplicity review when a plausible layer removal preserves the complete
 outcome. A narrow change need not load unrelated review methods.
 
+Before promoting an experiment, trace the real candidate for each material
+promise. For example, a configuration change might use a new resolver only for
+explicit settings while the default path still uses the former one. Show the
+selecting condition and the outcome for both inputs. If the task promised one
+resolver for both, keep the migration open. An approved compatibility fallback
+can remain when its scope and behavior are visible. Use a source trace for a
+structural claim and an observable control for the behavior it must preserve.
+
 Repair confirmed findings and recheck affected integrated bytes. Verify the
 behavior the caller receives and the relevant failure case. Report required
 outcomes that remain blocked, source and artifact identities, scope decisions,
